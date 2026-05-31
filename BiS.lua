@@ -861,7 +861,7 @@ end
 
 -- Returns the active enchant database table (sweat or normal)
 local function GetActiveEnchantTable()
-    if RaidInspectorDB and RaidInspectorDB.sweatMode then
+    if RaidInspectorDB and RaidInspectorDB.checkMode == "sweat" then
         return B.SWEAT_ENCHANTS
     end
     return B.ENCHANTS
@@ -958,18 +958,32 @@ end
 
 -- ── Enchant Override Management ───────────────────────────────────────────────
 
-function B.AddEnchantOverride(class, specTab, slotId, enchantId, name)
-    if not RaidInspectorDB then return end
+function B.AddEnchantOverride(class, specTab, slotId, enchantId, name, skipRefresh)
+    if not RaidInspectorDB then return false end
     local db = RaidInspectorDB.enchantOverrides
-    if not db then return end
+    if not db then return false end
 
+    -- Check if already in hardcoded tables (both normal and sweat)
+    for _, tbl in ipairs({ B.ENCHANTS, B.SWEAT_ENCHANTS }) do
+        local ct = tbl[class]
+        if ct then
+            local st = ct[specTab]
+            if st and st[slotId] then
+                for _, id in ipairs(st[slotId].ids) do
+                    if id == enchantId then return false end  -- already recommended
+                end
+            end
+        end
+    end
+
+    -- Check if already in overrides
     db[class] = db[class] or {}
     db[class][specTab] = db[class][specTab] or {}
 
     local existing = db[class][specTab][slotId]
     if existing then
         for _, id in ipairs(existing.ids) do
-            if id == enchantId then return end  -- already present
+            if id == enchantId then return false end  -- already present
         end
         table.insert(existing.ids, enchantId)
         existing.name = existing.name .. " / " .. (name or tostring(enchantId))
@@ -979,6 +993,13 @@ function B.AddEnchantOverride(class, specTab, slotId, enchantId, name)
             name = name or ("Enchant #" .. enchantId),
         }
     end
+
+    -- Re-evaluate all scanned players so the change takes effect immediately
+    if not skipRefresh then
+        RaidInspectorData.ReEvaluateAll()
+        RaidInspector.Fire("SCAN_UPDATED")
+    end
+    return true
 end
 
 function B.RemoveEnchantOverride(class, specTab, slotId, enchantId)
@@ -987,9 +1008,11 @@ function B.RemoveEnchantOverride(class, specTab, slotId, enchantId)
     if not db or not db[class] or not db[class][specTab] or not db[class][specTab][slotId] then return end
 
     local rec = db[class][specTab][slotId]
+    local found = false
     for i, id in ipairs(rec.ids) do
         if id == enchantId then
             table.remove(rec.ids, i)
+            found = true
             break
         end
     end
@@ -1003,6 +1026,12 @@ function B.RemoveEnchantOverride(class, specTab, slotId, enchantId)
             table.insert(names, B.GetEnchantName(id) or ("Enchant #" .. id))
         end
         rec.name = table.concat(names, " / ")
+    end
+
+    -- Re-evaluate all scanned players so the removal takes effect immediately
+    if found then
+        RaidInspectorData.ReEvaluateAll()
+        RaidInspector.Fire("SCAN_UPDATED")
     end
 end
 

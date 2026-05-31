@@ -159,8 +159,9 @@ local function DoImport(editBox)
                                     local name = RaidInspectorBiS.GetEnchantName(enchantId) or
                                                  (type(entry.name) == "string" and entry.name) or
                                                  ("Enchant #" .. enchantId)
-                                    RaidInspectorBiS.AddEnchantOverride(class, specTab, slotId, enchantId, name)
-                                    count = count + 1
+                                    if RaidInspectorBiS.AddEnchantOverride(class, specTab, slotId, enchantId, name, true) then
+                                        count = count + 1
+                                    end
                                 end
                             end
                         end
@@ -171,7 +172,10 @@ local function DoImport(editBox)
     end
 
     print("|cff00ccff[TRI]|r " .. string.format(L["IMPORT_SUCCESS"], count))
-    RaidInspector.Fire("SCAN_UPDATED")
+    if count > 0 then
+        RaidInspectorData.ReEvaluateAll()
+        RaidInspector.Fire("SCAN_UPDATED")
+    end
     editBox:SetText("")
 end
 

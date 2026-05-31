@@ -32,9 +32,19 @@ L["STOP"]               = "Stop"
 L["RESET"]              = "Reset"
 L["TARGET"]             = "Target"
 L["RESCAN"]             = "Rescan"
+L["RESCAN_FAILED"]      = "Rescan Failed"
 L["CLOSE"]              = "Close"
 L["ISSUES_ONLY"]        = "Issues Only"
 L["SWEAT_MODE"]         = "Sweat Mode"
+
+-- Strictness mode picker
+L["MODE_LABEL"]         = "Mode:"
+L["MODE_PRESENCE"]      = "Presence"
+L["MODE_RECOMMENDED"]   = "Recommended"
+L["MODE_SWEAT"]         = "Sweat"
+
+-- Footer counts: inspected · issues · out of range
+L["FOOTER_COUNTS"]      = "%d inspected  ·  %d issues  ·  %d out of range"
 L["SCANNING"]           = "Scanning %d/%d"
 L["SCAN_COMPLETE"]      = "Scan complete — %d/%d players"
 L["NOT_IN_RAID"]        = "You must be in a raid to scan."
@@ -76,7 +86,7 @@ L["MISSING_GEMS"]       = "Missing gems: %d"
 L["WRONG_ENC"]          = "Bad enchants: %d"
 L["LOW_QUALITY_GEMS"]   = "Low quality gems: %d"
 L["OFFLINE"]            = "Offline"
-L["TIMEOUT"]            = "Timeout"
+L["TIMEOUT"]            = "Out of range"
 
 -- Slot names
 L["SLOT_1"]             = "Head"

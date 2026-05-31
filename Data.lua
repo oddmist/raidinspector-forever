@@ -8,30 +8,39 @@ local D = RaidInspectorData
 -- for enchant purposes, but we still store item data for ALL slots for display)
 D.ALL_SLOTS = { 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18 }
 
-local DB_VERSION = 2
+local DB_VERSION = 3
 
 -- ── Initialization ────────────────────────────────────────────────────────────
 
 function D.Init()
     RaidInspectorDB = RaidInspectorDB or {}
     local db = RaidInspectorDB
+    local v = db.version or 0
 
-    if (db.version or 0) < 2 and (db.version or 0) >= 1 then
-        -- Migrate v1 → v2: add enchantOverrides, keep player data
-        db.enchantOverrides = {}
-        db.version = DB_VERSION
-    elseif (db.version or 0) < 1 then
+    if v < 1 then
         -- Fresh install or incompatible old version
-        db.players  = {}
-        db.lastScan = 0
+        db.players          = {}
+        db.lastScan         = 0
         db.enchantOverrides = {}
-        db.version  = DB_VERSION
     end
+    if v < 2 then
+        -- v1 → v2: add enchant overrides table
+        db.enchantOverrides = db.enchantOverrides or {}
+    end
+    if v < 3 then
+        -- v2 → v3: replace the sweatMode boolean with a 3-state checkMode string.
+        --   sweatMode == true  → "sweat", otherwise → "recommended".
+        if db.checkMode == nil then
+            db.checkMode = (db.sweatMode == true) and "sweat" or "recommended"
+        end
+        db.sweatMode = nil
+    end
+    db.version = DB_VERSION
 
     db.players          = db.players          or {}
     db.lastScan         = db.lastScan         or 0
-    db.enchantOverrides = db.enchantOverrides  or {}
-    if db.sweatMode == nil then db.sweatMode = false end
+    db.enchantOverrides = db.enchantOverrides or {}
+    if db.checkMode == nil then db.checkMode = "recommended" end
 end
 
 -- ── Key helpers ───────────────────────────────────────────────────────────────
@@ -176,14 +185,22 @@ function D.ParseItemLinkWithRetry(link)
 end
 
 -- Fill enchantMissing, enchantWrong, gemSlotsExpected, gemsFilled, gemsMissing
+-- Strictness depends on checkMode:
+--   "presence"    — only flag an entirely MISSING enchant / EMPTY socket
+--   "recommended" — also flag wrong-for-spec enchants and low-quality gems
+--   "sweat"       — same as recommended but with the BiS-only enchant whitelist
 function D.FillSlotFlags(slotData, slotId, class, spec)
-    -- Enchant flags
+    local presenceOnly = (D.GetCheckMode() == "presence")
+
+    -- Enchant flags (reset first so this function is self-contained on re-eval)
+    slotData.enchantMissing = false
+    slotData.enchantWrong   = false
     local enchantRequired = RaidInspectorRules.IsEnchantRequired(slotId, slotData, class)
     if enchantRequired then
         if slotData.enchantId == 0 then
             slotData.enchantMissing = true
-        else
-            -- Has enchant — check if it is recommended for this spec
+        elseif not presenceOnly then
+            -- Has an enchant — presence mode accepts any; otherwise check the recommendation
             local specTab = spec and spec.tab or 0
             local rec = RaidInspectorBiS.IsRecommendedEnchant(class, specTab, slotId, slotData.enchantId)
             -- rec: true = good, false = wrong, nil = no opinion
@@ -211,12 +228,14 @@ function D.FillSlotFlags(slotData, slotId, class, spec)
     slotData.gemsFilled  = filled
     slotData.gemsMissing = (filled < expected)
 
-    -- Flag low-quality gems (green = quality 2)
+    -- Flag low-quality gems (green = quality 2) — ignored in presence mode
     slotData.gemsLowQuality = false
-    for idx = 1, 4 do
-        if slotData.gemQualities[idx] == 2 and slotData.gems[idx] ~= 0 then
-            slotData.gemsLowQuality = true
-            break
+    if not presenceOnly then
+        for idx = 1, 4 do
+            if slotData.gemQualities[idx] == 2 and slotData.gems[idx] ~= 0 then
+                slotData.gemsLowQuality = true
+                break
+            end
         end
     end
 end
@@ -301,14 +320,23 @@ function D.StoreTimeout(name, realm)
     }
 end
 
-function D.SetSweatMode(enabled)
+local VALID_MODES = { presence = true, recommended = true, sweat = true }
+
+function D.GetCheckMode()
+    return (RaidInspectorDB and RaidInspectorDB.checkMode) or "recommended"
+end
+
+-- Set strictness mode and re-score every stored player in place (no re-inspect).
+function D.SetCheckMode(mode)
     if not RaidInspectorDB then return end
-    RaidInspectorDB.sweatMode = enabled
+    if not VALID_MODES[mode] then mode = "recommended" end
+    RaidInspectorDB.checkMode = mode
     D.ReEvaluateAll()
 end
 
+-- Backward-compat shim — kept in case any caller still asks about sweat directly.
 function D.IsSweatMode()
-    return RaidInspectorDB and RaidInspectorDB.sweatMode or false
+    return D.GetCheckMode() == "sweat"
 end
 
 -- Re-evaluate enchant flags for all stored players (after mode toggle)
@@ -335,5 +363,28 @@ end
 function D.PlayerCount()
     local n = 0
     for _ in pairs(RaidInspectorDB.players) do n = n + 1 end
+    return n
+end
+
+-- Count of players whose inspection timed out (out of range / no response) — retryable.
+function D.GetFailedCount()
+    local n = 0
+    if RaidInspectorDB and RaidInspectorDB.players then
+        for _, rec in pairs(RaidInspectorDB.players) do
+            if rec.status == "timeout" then n = n + 1 end
+        end
+    end
+    return n
+end
+
+-- Count of players with an actual gear issue (missing/wrong enchant or gem warning).
+function D.GetIssueCount()
+    local n = 0
+    if RaidInspectorDB and RaidInspectorDB.players then
+        for _, rec in pairs(RaidInspectorDB.players) do
+            local s = rec.status
+            if s == "missing" or s == "wrong" or s == "warn" then n = n + 1 end
+        end
+    end
     return n
 end

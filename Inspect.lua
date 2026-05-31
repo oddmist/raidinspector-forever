@@ -113,6 +113,54 @@ function I.GetProgress()
     return math.max(0, current - 1), #queue
 end
 
+-- ── Rescan failed targets ──────────────────────────────────────────────────────
+-- Re-inspect ONLY the players whose previous inspect timed out (out of range / no
+-- response) and who are currently in the group and connected. Reuses the queue
+-- engine, so it throttles and times out exactly like a full scan — but over a
+-- handful of stragglers instead of the whole raid. Offline players are skipped:
+-- walking closer can't fix a disconnect.
+function I.RescanFailed()
+    if not IsInGroup() then return end
+
+    -- Names that previously timed out.
+    local failedNames = {}
+    for _, rec in pairs(RaidInspectorData.GetAllPlayers()) do
+        if rec.status == "timeout" and rec.name then
+            failedNames[rec.name] = true
+        end
+    end
+
+    I.StopScan()
+
+    -- Build a queue of currently-present, connected, previously-failed members.
+    queue   = {}
+    current = 1
+    local inRaid = IsInRaid()
+    local n = GetNumGroupMembers()
+    for i = 1, n do
+        local token = inRaid and ("raid" .. i) or ("party" .. i)
+        if UnitExists(token)
+            and not UnitIsUnit(token, "player")
+            and UnitIsConnected(token) then
+            local name = UnitName(token)
+            if name and failedNames[name] then
+                table.insert(queue, token)
+            end
+        end
+    end
+
+    if #queue == 0 then
+        -- Nothing retryable right now — just refresh state.
+        RaidInspector.Fire("SCAN_COMPLETE", RaidInspectorData.PlayerCount())
+        return
+    end
+
+    isScanning = true
+    lastNotify = 0
+    RaidInspector.Fire("SCAN_UPDATED", 0, #queue)
+    I.AdvanceQueue()
+end
+
 -- ── Queue advancement ─────────────────────────────────────────────────────────
 
 function I.AdvanceQueue()

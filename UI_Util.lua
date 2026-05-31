@@ -46,8 +46,8 @@ U.STATUS_COLORS = {
     wrong    = { r=1,    g=0.5,  b=0    },  -- orange
     missing  = { r=0.9,  g=0.1,  b=0.1  },  -- red
     unscanned= { r=0.5,  g=0.5,  b=0.5  },  -- gray
-    offline  = { r=0.4,  g=0.4,  b=0.4  },  -- dark gray
-    timeout  = { r=0.4,  g=0.4,  b=0.4  },  -- dark gray
+    offline  = { r=0.4,  g=0.4,  b=0.4  },  -- dark gray (can't fix — disconnected)
+    timeout  = { r=1,    g=0.6,  b=0.1  },  -- amber (retryable — out of range)
 }
 
 function U.StatusColor(status)

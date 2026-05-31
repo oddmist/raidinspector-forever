@@ -66,6 +66,21 @@ local function BuildDetailFrame()
         end
     end)
 
+    -- Rescan this player — its natural home is here, where a player is selected
+    -- (useful right after they walk into range).
+    local rescanBtn = CreateFrame("Button", nil, detailFrame, "GameMenuButtonTemplate")
+    rescanBtn:SetSize(70, 20)
+    rescanBtn:SetPoint("RIGHT", whisperBtn, "LEFT", -4, 0)
+    rescanBtn:SetText(L["RESCAN"])
+    rescanBtn:SetScript("OnClick", function()
+        if currentKey then
+            local record = RaidInspectorData.GetPlayerByKey(currentKey)
+            if record and record.name then
+                RaidInspectorInspect.InspectByName(record.name)
+            end
+        end
+    end)
+
     -- Header (player name / class / spec)
     headerText = detailFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
     headerText:SetPoint("TOPLEFT", detailFrame, "TOPLEFT", PADDING + 4, -PADDING)
@@ -209,16 +224,13 @@ local function BuildDetailFrame()
                 local menuList = {
                     { text = string.format(L["CONTEXT_ADD_REC"], enchName),
                       func = function()
-                          RaidInspectorBiS.AddEnchantOverride(cls, sp.tab, sid, self.enchantId, enchName)
-                          -- Re-evaluate flags and refresh
-                          local slot = record.slots and record.slots[sid]
-                          if slot then
-                              RaidInspectorData.FillSlotFlags(slot, sid, cls, sp)
-                              RaidInspectorData.ComputeAggregates(record)
+                          local added = RaidInspectorBiS.AddEnchantOverride(cls, sp.tab, sid, self.enchantId, enchName)
+                          if added then
+                              print("|cff00ccff[TRI]|r " .. string.format(L["OVERRIDE_ADDED"],
+                                  enchName, cls, sp.name, U.SlotName(sid)))
+                          else
+                              print("|cff00ccff[TRI]|r " .. enchName .. " is already recommended.")
                           end
-                          RaidInspector.Fire("SCAN_UPDATED")
-                          print("|cff00ccff[TRI]|r " .. string.format(L["OVERRIDE_ADDED"],
-                              enchName, cls, sp.name, U.SlotName(sid)))
                       end },
                 }
                 UIDropDownMenu_Initialize(contextMenu, function()
@@ -286,8 +298,10 @@ local function PopulateRows(record)
                     row.actualText:SetTextColor(0.9, 0.1, 0.1)
                 elseif slot.enchantWrong then
                     row.actualBtn.enchantWrong = true
-                    -- Has enchant but not recommended — resolve name from lookup
+                    -- Has enchant but not recommended — curated name first, then
+                    -- resolve the real name off the item tooltip for anything else.
                     local enchName = RaidInspectorBiS.GetEnchantName(slot.enchantId)
+                        or RaidInspectorRules.ResolveEnchantName(slot.itemLink, slot.enchantId)
                     if enchName then
                         row.actualText:SetText(TruncStr(enchName, 20) .. " (!)")
                     else
@@ -295,8 +309,10 @@ local function PopulateRows(record)
                     end
                     row.actualText:SetTextColor(1, 0.5, 0)
                 else
-                    -- Has correct enchant — resolve name from lookup or rec
+                    -- Has an accepted enchant — curated name, else tooltip-resolved,
+                    -- else fall back to the recommended name for the slot.
                     local enchName = RaidInspectorBiS.GetEnchantName(slot.enchantId)
+                        or RaidInspectorRules.ResolveEnchantName(slot.itemLink, slot.enchantId)
                     if not enchName then
                         enchName = RaidInspectorBiS.GetRecommendedEnchantName(class, specTab, slotId)
                     end

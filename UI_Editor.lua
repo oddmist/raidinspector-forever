@@ -148,18 +148,21 @@ local function ShowAddPopup(slotId)
         if not enchantId or enchantId <= 0 then return end
 
         local name = B.GetEnchantName(enchantId) or ("Enchant #" .. enchantId)
-        B.AddEnchantOverride(selectedClass, selectedSpec, slotId, enchantId, name)
+        local added = B.AddEnchantOverride(selectedClass, selectedSpec, slotId, enchantId, name)
 
         local L = RaidInspectorL
-        print("|cff00ccff[TRI]|r " .. string.format(L["OVERRIDE_ADDED"],
-            enchantId,
-            CLASS_DISPLAY[selectedClass] or selectedClass,
-            S.TAB_NAMES[selectedClass] and S.TAB_NAMES[selectedClass][selectedSpec] or "?",
-            U.SlotName(slotId)))
+        if added then
+            print("|cff00ccff[TRI]|r " .. string.format(L["OVERRIDE_ADDED"],
+                enchantId,
+                CLASS_DISPLAY[selectedClass] or selectedClass,
+                S.TAB_NAMES[selectedClass] and S.TAB_NAMES[selectedClass][selectedSpec] or "?",
+                U.SlotName(slotId)))
+        else
+            print("|cff00ccff[TRI]|r Enchant " .. name .. " is already recommended.")
+        end
 
         addFrame:Hide()
         RebuildRows()
-        RaidInspector.Fire("SCAN_UPDATED")
     end)
 
     addFrame:Show()
