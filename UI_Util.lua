@@ -288,10 +288,13 @@ function U.CreateButton(parent, text, width, height, primary, onClick)
     local setOutline = U.Outline(b, C.line)
 
     local label = U.Text(b, 13, C.text, "CENTER")
-    label:SetPoint("LEFT", 4, 0)
-    label:SetPoint("RIGHT", -4, 0)
-    b:SetFontString(label)
-    b:SetText(text or "")
+    label:SetPoint("CENTER")
+    label:SetText(text or "")
+    b.label = label
+
+    -- Not the button's built-in text: that stays blank when it is set before a
+    -- bundled font has finished loading.
+    function b:SetText(value) label:SetText(value) end
 
     local hovered = false
     local function Paint()
@@ -436,11 +439,8 @@ function U.CreateDropdown(parent, width, placeholder, getItems)
         local items = getItems()
         if #items > 0 then U.ShowMenu(items, self) end
     end)
-    local label = b:GetFontString()
-    label:SetJustifyH("LEFT")
-    label:ClearAllPoints()
-    label:SetPoint("LEFT", 10, 0)
-    label:SetPoint("RIGHT", -24, 0)
+    b.label:ClearAllPoints()
+    b.label:SetPoint("LEFT", 10, 0)
     U.Icon(b, "chevron", 14, C.muted):SetPoint("RIGHT", -8, 0)
     return b
 end
