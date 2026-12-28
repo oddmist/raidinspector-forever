@@ -66,7 +66,7 @@ function D.ParseItemLink(link)
     if not itemId then return nil end
 
     -- GetItemInfo may return nil if item is not yet cached; caller handles retries
-    local name, _, quality, _, _, _, _, _, equipLoc = GetItemInfo(link)
+    local name, _, quality, _, _, _, _, _, equipLoc = C_Item.GetItemInfo(link)
 
     return {
         itemLink   = link,

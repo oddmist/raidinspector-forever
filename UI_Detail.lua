@@ -164,8 +164,7 @@ local function SetCell(cell, text, status, fullText)
 end
 
 local function ItemIcon(itemId)
-    local get = C_Item and C_Item.GetItemIconByID or GetItemIcon
-    return itemId and get and get(itemId) or nil
+    return itemId and C_Item.GetItemIconByID(itemId) or nil
 end
 
 -- Curated name first, then the real name off the item tooltip

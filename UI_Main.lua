@@ -52,7 +52,7 @@ local MODES = {
 }
 
 local function AddonVersion()
-    local getMeta = C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
+    local getMeta = C_AddOns.GetAddOnMetadata
     return getMeta and getMeta("RaidInspector", "Version") or ""
 end
 

@@ -23,7 +23,7 @@ local function ProcessQueue()
     end
     isSending = true
     local entry = table.remove(sendQueue, 1)
-    SendChatMessage(entry.msg, entry.channel, nil, entry.target)
+    C_ChatInfo.SendChatMessage(entry.msg, entry.channel, nil, entry.target)
 
     if C_Timer and C_Timer.After then
         C_Timer.After(SEND_INTERVAL, ProcessQueue)
