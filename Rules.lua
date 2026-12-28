@@ -9,24 +9,28 @@ local R = RaidInspectorRules
 -- Slots that require enchants for ALL classes (unless overridden below).
 
 R.ENCHANT_REQUIRED_SLOTS = {
-    [1]  = true,   -- Head       (Arcanum from faction rep)
-    [3]  = true,   -- Shoulders  (Inscription from faction rep)
-    [5]  = true,   -- Chest      (Enchant Chest)
-    [7]  = true,   -- Legs       (Leg armor patches: Nethercobra, Mystic, etc.)
-    [8]  = true,   -- Feet       (Enchant Boots)
+    [1]  = true,   -- Head       (Arcanum from a libram)
+    [2]  = true,   -- Neck       (Enchant Necklace)
+    [5]  = true,   -- Chest      (Enchant Chest or armor kit)
+    [7]  = true,   -- Legs       (Arcanum from a libram or armor kit)
+    [8]  = true,   -- Feet       (Enchant Boots or armor kit)
     [9]  = true,   -- Wrists     (Enchant Bracer)
-    [10] = true,   -- Hands      (Enchant Gloves)
+    [10] = true,   -- Hands      (Enchant Gloves or armor kit)
     [15] = true,   -- Back       (Enchant Cloak)
     [16] = true,   -- Main Hand  (weapon enchant always expected)
+    -- [3] Shoulders: only Argent Dawn resistance mantles exist until Zul'Gurub
+    --     opens, so nothing is asked for. Add [3] = true here and shoulder pools
+    --     in BiS.lua when the Zandalar signets arrive.
     -- [17] Off Hand: conditional — see IsEnchantRequired
     -- [18] Ranged: only for hunters — see IsEnchantRequired
 }
 
--- equipLoc values that can receive a weapon enchant
+-- equipLoc values that can receive an off-hand enchant
 local ENCHANTABLE_OFFHAND_LOCS = {
     INVTYPE_WEAPON       = true,  -- one-hand weapon wielded in off-hand
     INVTYPE_WEAPONOFFHAND = true, -- explicit off-hand weapon type
     INVTYPE_SHIELD        = true, -- shields can have enchants (e.g. shield spike)
+    INVTYPE_HOLDABLE      = true, -- held off-hands (e.g. Enchant Off-Hand - Wisdom)
 }
 
 -- ── IsEnchantRequired ─────────────────────────────────────────────────────────
@@ -38,7 +42,7 @@ function R.IsEnchantRequired(slotId, slotData, class)
         return true
     end
 
-    -- Slot 17 — Off Hand: only enchantable for weapons and shields
+    -- Slot 17 — Off Hand: weapons, shields and held off-hands
     if slotId == 17 then
         return ENCHANTABLE_OFFHAND_LOCS[slotData.equipLoc] == true
     end

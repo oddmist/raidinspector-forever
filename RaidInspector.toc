@@ -1,4 +1,4 @@
-## Interface: 20504
+## Interface: 16001
 ## Title: Teräs Raid Inspector
 ## Notes: Inspect all raid members for missing enchants and gems
 ## Author: Oddmist

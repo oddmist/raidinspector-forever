@@ -13,7 +13,7 @@ local ROW_H     = 22
 local PADDING   = 10
 
 -- Enchantable slots (slotId → display order)
-local ENCHANTABLE_SLOTS = { 1, 3, 5, 7, 8, 9, 10, 15, 16, 17, 18 }
+local ENCHANTABLE_SLOTS = { 1, 2, 5, 7, 8, 9, 10, 15, 16, 17, 18 }
 
 local editorFrame   = nil
 local scrollFrame   = nil

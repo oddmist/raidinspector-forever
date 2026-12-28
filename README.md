@@ -1,14 +1,14 @@
 # Teräs Raid Inspector
 
-A World of Warcraft TBC Classic addon that inspects all raid and party members for missing or incorrect enchants and gems. Built for raid leaders and officers who want to ensure their group is properly prepared before pulling.
+A WoW Forever addon that inspects all raid and party members for missing or incorrect enchants and gems. Built for raid leaders and officers who want to ensure their group is properly prepared before pulling.
 
-![Interface: 20504](https://img.shields.io/badge/Interface-20504-blue) ![WoW Version: TBC Classic Anniversary](https://img.shields.io/badge/WoW-TBC%20Classic%20Anniversary-yellow)
+![Interface: 16001](https://img.shields.io/badge/Interface-16001-blue) ![WoW Version: Forever](https://img.shields.io/badge/WoW-Forever-yellow)
 
 ## Features
 
 - **Full raid scanning** — Inspects all group members' gear, enchants, and gems via a throttled queue that avoids server disconnects
-- **Best-in-Slot enchant database** — Recommendations for all 9 classes and 27 spec combinations, covering head arcanums, shoulder inscriptions, leg armors, weapon enchants, and more
-- **Sweat Mode** — Toggle a stricter enchant validation mode that only accepts ultimate BiS enchants (e.g., only +20 Spell Damage on caster gloves, not Blasting)
+- **Decent enchant database** — A pool of good enough enchants for all 9 classes and 27 specs, covering arcanums, armor kits, necklace, weapon, shield and off-hand enchants, and hunter scopes
+- **Sweat Mode** — Toggle a stricter enchant validation mode that only accepts the best enchants (e.g., only a Mystic Rugged Kit or Minor Haste on most caster gloves, not a Mystic Thick Kit)
 - **Gem validation** — Detects empty sockets and low quality (green) gems
 - **Whisper and announce** — Send gear issues directly to individual players or post a summary to raid/party chat
 - **Enchant override editor** — Customize recommendations per class/spec/slot through an in-game editor
@@ -21,7 +21,7 @@ A World of Warcraft TBC Classic addon that inspects all raid and party members f
 1. Download or clone this repository
 2. Copy the `RaidInspector` folder into your WoW addons directory:
    ```
-   World of Warcraft/_classic_/Interface/AddOns/RaidInspector/
+   World of Warcraft/_forever_/Interface/AddOns/RaidInspector/
    ```
 3. Restart WoW or type `/reload` if already in-game
 
@@ -89,18 +89,18 @@ Customize which enchants are considered acceptable:
 
 ### Sweat Mode
 
-When enabled, Sweat Mode applies a stricter set of enchant recommendations — only the absolute best enchants for each slot are accepted. This is useful for progression raiding where every stat point matters.
+When enabled, Sweat Mode applies a stricter set of enchant recommendations: the best option by stat weights, plus the usual guide pick where the two disagree.
 
 Key differences from normal mode:
-- **Shoulders**: Only Greater (Exalted) inscriptions, no Lesser or Naxxramas alternatives
-- **Legs**: Only the best leg armor/spellthread variant
-- **Gloves**: Casters must have +20 Spell Damage (Blasting and Spell Strike are flagged)
-- **Weapon**: School-specific enchants enforced per spec (Sunfire for fire mages, Soulfrost for warlocks, etc.)
-- **Tanks**: Both threat and avoidance/EHP gear sets are recognized (e.g., Arcanum of Ferocity for threat set, Protector for avoidance set)
+- **Lower ranks**: +7 where +9 exists, +3 Stats and Thick Kits are flagged
+- **Head and legs**: Damage and healing casters need Arcanum of Focus (Spirit healers may also use Voracity); Intellect and mana librams are flagged
+- **Gloves**: Elemental needs Natural Power, Arcane and Balance may use their school-damage enchants
+- **Weapon**: Melee need Crusader, with a few spec exceptions such as Spellblasting for Retribution
+- **Tanks**: Both threat and mitigation sets are recognized
 
 ## Enchant Database Coverage
 
-The addon ships with recommendations for every class and spec combination in TBC:
+The addon ships with recommendations for every class and spec combination in WoW Forever:
 
 | Class | Specs |
 |-------|-------|
@@ -114,7 +114,11 @@ The addon ships with recommendations for every class and spec combination in TBC
 | Warlock | Affliction, Demonology, Destruction |
 | Druid | Balance, Feral Combat, Restoration |
 
-Enchant slots covered: Head, Shoulders, Chest, Legs, Feet, Wrists, Hands, Back, Main Hand, Off Hand (weapons/shields), and Ranged (hunter scopes).
+Enchant slots covered: Head, Neck, Chest, Legs, Feet, Wrists, Hands, Back, Main Hand, Off Hand (weapons, shields and held off-hands), and Ranged (hunter scopes).
+
+Shoulders are not checked. Until Zul'Gurub opens, only the Argent Dawn resistance mantles exist for them.
+
+An enchant is decent when it is one of the best options for the spec or the next rank down. Cats and bears share the Feral pool, and Shockadins share the Retribution pool. Enchants from raids that are not open yet are accepted but never recommended.
 
 ## How It Works
 
@@ -142,4 +146,4 @@ MIT
 
 ## Author
 
-Oddmist — [Teräs](https://www.terasguild.com) guild, TBC Classic Anniversary
+Oddmist — [Teräs](https://www.terasguild.com) guild

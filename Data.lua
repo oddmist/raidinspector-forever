@@ -4,8 +4,8 @@
 RaidInspectorData = {}
 local D = RaidInspectorData
 
--- Slot IDs we track (excludes shirt=4, tabard=19, neck=2, rings=11/12, trinkets=13/14
--- for enchant purposes, but we still store item data for ALL slots for display)
+-- Slot IDs we track (all but shirt=4 and tabard=19). Which of them need an enchant
+-- is decided in Rules.lua; the rest are stored for display.
 D.ALL_SLOTS = { 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18 }
 
 local DB_VERSION = 3
