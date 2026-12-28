@@ -73,8 +73,6 @@ function BC.BuildWhisperMessage(record)
     -- Collect slot-level issues
     local missingEncSlots = {}
     local wrongEncSlots   = {}
-    local missingGemSlots = {}
-    local lowGemSlots     = {}
 
     for _, slotId in ipairs(D.ALL_SLOTS) do
         local slot = record.slots and record.slots[slotId]
@@ -84,13 +82,6 @@ function BC.BuildWhisperMessage(record)
             elseif slot.enchantWrong then
                 table.insert(wrongEncSlots, RaidInspectorUIUtil.SlotName(slotId))
             end
-            if slot.gemsMissing then
-                table.insert(missingGemSlots, string.format(L["MSG_GEM_DETAIL"],
-                    RaidInspectorUIUtil.SlotName(slotId), slot.gemsFilled, slot.gemSlotsExpected))
-            end
-            if slot.gemsLowQuality then
-                table.insert(lowGemSlots, RaidInspectorUIUtil.SlotName(slotId))
-            end
         end
     end
 
@@ -99,12 +90,6 @@ function BC.BuildWhisperMessage(record)
     end
     if #wrongEncSlots > 0 then
         table.insert(parts, string.format(L["MSG_WRONG_ENC"], table.concat(wrongEncSlots, ", ")))
-    end
-    if #missingGemSlots > 0 then
-        table.insert(parts, string.format(L["MSG_MISSING_GEMS"], table.concat(missingGemSlots, ", ")))
-    end
-    if #lowGemSlots > 0 then
-        table.insert(parts, string.format(L["MSG_LOW_GEMS"], table.concat(lowGemSlots, ", ")))
     end
 
     if #parts == 0 then return nil end
@@ -123,8 +108,6 @@ function BC.BuildAnnounceLines(record)
     -- Build slot-level detail (same as whisper)
     local missingEncSlots = {}
     local wrongEncSlots   = {}
-    local missingGemSlots = {}
-    local lowGemSlots     = {}
 
     for _, slotId in ipairs(D.ALL_SLOTS) do
         local slot = record.slots and record.slots[slotId]
@@ -133,13 +116,6 @@ function BC.BuildAnnounceLines(record)
                 table.insert(missingEncSlots, RaidInspectorUIUtil.SlotName(slotId))
             elseif slot.enchantWrong then
                 table.insert(wrongEncSlots, RaidInspectorUIUtil.SlotName(slotId))
-            end
-            if slot.gemsMissing then
-                table.insert(missingGemSlots, string.format(L["MSG_GEM_DETAIL"],
-                    RaidInspectorUIUtil.SlotName(slotId), slot.gemsFilled, slot.gemSlotsExpected))
-            end
-            if slot.gemsLowQuality then
-                table.insert(lowGemSlots, RaidInspectorUIUtil.SlotName(slotId))
             end
         end
     end
@@ -150,12 +126,6 @@ function BC.BuildAnnounceLines(record)
     end
     if #wrongEncSlots > 0 then
         table.insert(parts, string.format(L["MSG_WRONG_ENC"], table.concat(wrongEncSlots, ", ")))
-    end
-    if #missingGemSlots > 0 then
-        table.insert(parts, string.format(L["MSG_MISSING_GEMS"], table.concat(missingGemSlots, ", ")))
-    end
-    if #lowGemSlots > 0 then
-        table.insert(parts, string.format(L["MSG_LOW_GEMS"], table.concat(lowGemSlots, ", ")))
     end
 
     if #parts == 0 then return nil end
@@ -239,10 +209,10 @@ function BC.AnnounceRaid()
     for key, record in pairs(players) do
         table.insert(sorted, record)
     end
-    local statusOrder = { missing=1, wrong=2, warn=3, ok=4, unscanned=5, offline=6, timeout=6 }
+    local statusOrder = { missing=1, wrong=2, ok=3, unscanned=4, offline=5, timeout=5 }
     table.sort(sorted, function(a, b)
-        local ao = statusOrder[a.status] or 5
-        local bo = statusOrder[b.status] or 5
+        local ao = statusOrder[a.status] or 4
+        local bo = statusOrder[b.status] or 4
         if ao ~= bo then return ao < bo end
         return (a.name or "") < (b.name or "")
     end)

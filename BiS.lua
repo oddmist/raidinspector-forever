@@ -1,7 +1,7 @@
 -- BiS.lua — Decent and best enchants per class+spec for WoW Forever
 -- Enchant IDs are SpellItemEnchantment effect IDs as they appear in item links.
 -- These are NOT spell IDs — they come from the enchantId field of
--- |Hitem:itemID:enchantId:gem1:gem2:gem3:gem4:...|h
+-- |Hitem:itemID:enchantId:...|h
 --
 -- IDs and stats checked against the game data of build 1.60.1.71619.
 -- To update for a new phase: add/change IDs in the tables below.
@@ -158,89 +158,6 @@ local ENC = {
     DODGE                = 2622,  -- cloak
     SCOPE_BIZNICKS       = 2523,  -- +3% hit
 }
-
--- ── Gem Color IDs ─────────────────────────────────────────────────────────────
--- Maps TBC gem item IDs → socket color category
--- Used to validate whether a socketed gem matches the spec recommendation.
--- Note: Prismatic gems (Nightmare Tear, etc.) satisfy any socket color.
-
-B.GEM_COLORS = {
-    -- Meta gems
-    [25896] = "META",  -- Relentless Earthstorm Diamond
-    [25901] = "META",  -- Brute Force Meta
-    [25890] = "META",  -- Mystical Skyfire Diamond
-    [32409] = "META",  -- Swift Skyfire Diamond
-    [32410] = "META",  -- Ember Skyfire Diamond
-    [32411] = "META",  -- Chaotic Skyfire Diamond (caster)
-    [32412] = "META",  -- Thundering Skyfire Diamond
-    [34220] = "META",  -- Destructive Skyfire Diamond
-    [34222] = "META",  -- Insightful Earthstorm Diamond (healer mana)
-
-    -- Red gems (strength/agility/spell dmg/crit)
-    [24027] = "RED",   -- Bold Living Ruby (+8 str)
-    [24030] = "RED",   -- Subtle Living Ruby (dodge)
-    [24031] = "RED",   -- Flashing Living Ruby (parry)
-    [24032] = "RED",   -- Bright Living Ruby (AP)
-    [28363] = "RED",   -- Bold Stone of Blades (engineering gem, +8 str)
-    [24036] = "RED",   -- Teardrop Living Ruby (+18 healing)
-    [24037] = "RED",   -- Runed Living Ruby (+9 spell dmg)
-    [24038] = "RED",   -- Crimson Spinel (+9 str, phase 3+)
-
-    -- Blue gems (stamina/intellect/mp5/spell pen)
-    [24047] = "BLUE",  -- Sparkling Star of Elune (+9 mp5)
-    [24048] = "BLUE",  -- Solid Star of Elune (+12 sta)
-    [24050] = "BLUE",  -- Lustrous Star of Elune (mp5)
-    [24051] = "BLUE",  -- Stormy Star of Elune (spell pen)
-    [24054] = "BLUE",  -- Royal Nightseye (+9 healing / +2 mp5)
-    [32193] = "BLUE",  -- Solid Empyrean Sapphire (+12 sta, phase 3+)
-
-    -- Yellow gems (hit/spell hit/haste/resilience)
-    [24057] = "YELLOW", -- Rigid Dawnstone (+8 hit)
-    [24058] = "YELLOW", -- Smooth Dawnstone (+8 crit)
-    [24059] = "YELLOW", -- Gleaming Dawnstone (+8 crit)
-    [24060] = "YELLOW", -- Thick Dawnstone (+6 def)
-    [24061] = "YELLOW", -- Mystic Dawnstone (resilience)
-    [24062] = "YELLOW", -- Brilliant Dawnstone (+8 int)
-    [32196] = "YELLOW", -- Brilliant Lionseye (+8 int, phase 3+)
-    [32212] = "YELLOW", -- Rigid Lionseye (+8 hit, phase 3+)
-
-    -- Orange gems (str+hit, AP+crit, etc.) — satisfy red or yellow sockets
-    [24065] = "ORANGE", -- Inscribed Noble Topaz (+5 str / +4 crit)
-    [24066] = "ORANGE", -- Potent Noble Topaz (+5 spell dmg / +4 crit)
-    [24067] = "ORANGE", -- Glinting Noble Topaz (+5 agi / +4 hit)
-    [24068] = "ORANGE", -- Reckless Noble Topaz (+5 spell dmg / +3 haste)
-    [24069] = "ORANGE", -- Veiled Noble Topaz (+5 spell dmg / +4 hit)
-
-    -- Purple gems (str+sta, spell+sta, etc.) — satisfy red or blue sockets
-    [24071] = "PURPLE", -- Shifting Nightseye (+4 str / +6 sta)
-    [24072] = "PURPLE", -- Balanced Nightseye (AP+sta)
-    [24073] = "PURPLE", -- Glowing Nightseye (+5 spell dmg / +6 sta)
-    [24074] = "PURPLE", -- Infused Nightseye (healing+mp5)
-
-    -- Green gems — satisfy yellow or blue sockets
-    [24077] = "GREEN",  -- Dazzling Talasite (+4 int / +2 mp5)
-    [24078] = "GREEN",  -- Jagged Talasite (+6 crit / +6 sta)
-    [24079] = "GREEN",  -- Radiant Talasite (spell pen+mp5)
-    [24080] = "GREEN",  -- Enduring Talasite (def+sta)
-    [24081] = "GREEN",  -- Steady Talasite (hit+sta)
-    [24082] = "GREEN",  -- Turbid Talasite (spell pen+sta)
-
-    -- Prismatic — satisfies any socket color
-    [25897] = "PRISMATIC",  -- Nightmare Tear (+2 all stats? verify)
-}
-
--- Helper: does this gem satisfy a socket of the given color?
-function B.GemSatisfiesSocket(gemId, socketColor)
-    local gemColor = B.GEM_COLORS[gemId]
-    if not gemColor then return false end
-    if gemColor == "PRISMATIC" then return true end
-    if socketColor == "META" then return gemColor == "META" end
-    -- Orange satisfies RED or YELLOW; Purple satisfies RED or BLUE; Green satisfies YELLOW or BLUE
-    if gemColor == "ORANGE" then return socketColor == "RED"    or socketColor == "YELLOW" end
-    if gemColor == "PURPLE" then return socketColor == "RED"    or socketColor == "BLUE"   end
-    if gemColor == "GREEN"  then return socketColor == "YELLOW" or socketColor == "BLUE"   end
-    return gemColor == socketColor
-end
 
 -- ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -727,51 +644,6 @@ B.SWEAT_ENCHANTS["DRUID"] = {
     }),
 }
 
--- ── BiS Gem Recommendations ───────────────────────────────────────────────────
--- Per spec: what color gems to use per socket type.
--- Structure: B.GEMS[class][specTab] = { meta=..., red=..., blue=..., yellow=..., prismatic=... }
-
-B.GEMS = {}
-
-local physDpsGems = {
-    meta      = { color="META",   name="Relentless Earthstorm Diamond" },
-    red       = { color="RED",    name="Bold Living Ruby / Stone of Blades" },
-    yellow    = { color="YELLOW", name="Rigid Dawnstone (hit cap) / Bold" },
-    blue      = { color="BLUE",   name="1x Shifting Nightseye for meta; else Bold" },
-    prismatic = { color="RED",    name="Bold Living Ruby" },
-}
-local casterDpsGems = {
-    meta      = { color="META",   name="Chaotic Skyfire Diamond" },
-    red       = { color="RED",    name="Runed Living Ruby" },
-    yellow    = { color="YELLOW", name="Veiled Noble Topaz (hit) / Potent (crit)" },
-    blue      = { color="BLUE",   name="Glowing Nightseye (spell dmg+sta)" },
-    prismatic = { color="RED",    name="Runed Living Ruby" },
-}
-local healerGems = {
-    meta      = { color="META",   name="Insightful Earthstorm Diamond (mana) / Brute Force" },
-    red       = { color="RED",    name="Teardrop Living Ruby (+18 healing)" },
-    yellow    = { color="YELLOW", name="Brilliant Dawnstone (+8 int) / Smooth (crit)" },
-    blue      = { color="BLUE",   name="Royal Nightseye (+9 healing / +2 mp5)" },
-    prismatic = { color="RED",    name="Teardrop Living Ruby" },
-}
-local tankGems = {
-    meta      = { color="META",   name="Brute Force / Relentless Earthstorm Diamond" },
-    red       = { color="RED",    name="Shifting Nightseye (str+sta) / Bold" },
-    yellow    = { color="YELLOW", name="Thick Dawnstone (+6 defense) / Rigid (hit)" },
-    blue      = { color="BLUE",   name="Solid Star of Elune (+12 stamina)" },
-    prismatic = { color="BLUE",   name="Solid Star of Elune" },
-}
-
-B.GEMS["WARRIOR"]  = { [1]=physDpsGems,   [2]=physDpsGems,   [3]=tankGems    }
-B.GEMS["PALADIN"]  = { [1]=healerGems,    [2]=tankGems,      [3]=physDpsGems }
-B.GEMS["HUNTER"]   = { [1]=physDpsGems,   [2]=physDpsGems,   [3]=physDpsGems }
-B.GEMS["ROGUE"]    = { [1]=physDpsGems,   [2]=physDpsGems,   [3]=physDpsGems }
-B.GEMS["PRIEST"]   = { [1]=healerGems,    [2]=healerGems,    [3]=casterDpsGems }
-B.GEMS["SHAMAN"]   = { [1]=casterDpsGems, [2]=physDpsGems,   [3]=healerGems  }
-B.GEMS["MAGE"]     = { [1]=casterDpsGems, [2]=casterDpsGems, [3]=casterDpsGems }
-B.GEMS["WARLOCK"]  = { [1]=casterDpsGems, [2]=casterDpsGems, [3]=casterDpsGems }
-B.GEMS["DRUID"]    = { [1]=casterDpsGems, [2]=physDpsGems,   [3]=healerGems  }
-
 -- ── Query API ─────────────────────────────────────────────────────────────────
 
 -- Returns user override entry for a class/spec/slot, or nil
@@ -1216,12 +1088,4 @@ B.ENCHANT_NAMES = {
 function B.GetEnchantName(enchantId)
     if not enchantId or enchantId == 0 then return nil end
     return B.ENCHANT_NAMES[enchantId]
-end
-
--- Returns gem guidance table { meta, red, blue, yellow, prismatic } or nil
-function B.GetGemGuidance(class, specTab)
-    if not class or specTab == 0 then return nil end
-    local classTbl = B.GEMS[class]
-    if not classTbl then return nil end
-    return classTbl[specTab]
 end

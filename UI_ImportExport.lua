@@ -5,9 +5,11 @@ local IE = RaidInspectorUIImportExport
 local U  = RaidInspectorUIUtil
 local L  = RaidInspectorL
 
-local WINDOW_W = 450
-local WINDOW_H = 320
-local PADDING  = 10
+local C  = U.COLORS
+
+local WINDOW_W = 520
+local WINDOW_H = 380
+local PADDING  = 16
 
 local ieFrame = nil
 
@@ -182,75 +184,52 @@ end
 -- ── Build frame ──────────────────────────────────────────────────────────────
 
 local function BuildFrame()
-    ieFrame = CreateFrame("Frame", "RaidInspectorImportExportFrame", UIParent, "BackdropTemplate")
-    ieFrame:SetSize(WINDOW_W, WINDOW_H)
+    ieFrame = U.CreateWindow({
+        name = "RaidInspectorImportExportFrame", width = WINDOW_W, height = WINDOW_H,
+        strata = "DIALOG", kicker = L["TOOLS"], title = L["IMPORT_EXPORT"],
+    })
     ieFrame:SetPoint("CENTER", UIParent, "CENTER", 0, 50)
-    ieFrame:SetMovable(true)
-    ieFrame:EnableMouse(true)
-    ieFrame:RegisterForDrag("LeftButton")
-    ieFrame:SetScript("OnDragStart", ieFrame.StartMoving)
-    ieFrame:SetScript("OnDragStop", ieFrame.StopMovingOrSizing)
-    ieFrame:SetClampedToScreen(true)
-    ieFrame:Hide()
-    ieFrame:SetFrameStrata("DIALOG")
-    U.SetBasicBackdrop(ieFrame)
 
-    -- Title
-    local title = ieFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
-    title:SetPoint("TOPLEFT", ieFrame, "TOPLEFT", PADDING + 4, -PADDING)
-    title:SetText(L["IMPORT_EXPORT"])
-
-    -- Close
-    local closeBtn = CreateFrame("Button", nil, ieFrame, "UIPanelCloseButton")
-    closeBtn:SetPoint("TOPRIGHT", ieFrame, "TOPRIGHT", -2, -2)
-    closeBtn:SetScript("OnClick", function() ieFrame:Hide() end)
-
-    -- Instructions
-    local instrLabel = ieFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    instrLabel:SetPoint("TOPLEFT", ieFrame, "TOPLEFT", PADDING + 4, -34)
+    local instrLabel = U.Text(ieFrame, 13, C.muted)
+    instrLabel:SetPoint("TOPLEFT", PADDING, -(U.HEADER_H + 14))
     instrLabel:SetText(L["EXPORT_INSTRUCTIONS"])
 
-    -- Scrollable edit box
-    local scrollBg = CreateFrame("ScrollFrame", "RIImportExportScroll", ieFrame, "UIPanelScrollFrameTemplate")
-    scrollBg:SetPoint("TOPLEFT", ieFrame, "TOPLEFT", PADDING + 4, -52)
-    scrollBg:SetPoint("BOTTOMRIGHT", ieFrame, "BOTTOMRIGHT", -28, 40)
+    -- Scrollable edit box; a click anywhere in the box focuses it
+    local box = CreateFrame("Button", nil, ieFrame)
+    box:SetPoint("TOPLEFT", PADDING, -(U.HEADER_H + 36))
+    box:SetPoint("BOTTOMRIGHT", -PADDING, PADDING + 38)
+    U.Fill(box, "BACKGROUND", C.sidebar):SetAllPoints()
+    U.Outline(box, C.line)
 
-    local editBox = CreateFrame("EditBox", "RIImportExportEditBox", scrollBg)
+    local editBox = CreateFrame("EditBox", nil, box)
     editBox:SetMultiLine(true)
-    editBox:SetAutoFocus(false)
-    editBox:SetFontObject(GameFontHighlightSmall)
-    editBox:SetWidth(WINDOW_W - 50)
+    editBox:SetWidth(WINDOW_W - 2 * PADDING - 26)
+    U.StyleEditBox(editBox)
     editBox:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-    scrollBg:SetScrollChild(editBox)
+    box:SetScript("OnClick", function() editBox:SetFocus() end)
 
-    -- Buttons at bottom
-    local exportBtn = CreateFrame("Button", nil, ieFrame, "UIPanelButtonTemplate")
-    exportBtn:SetSize(80, 22)
-    exportBtn:SetPoint("BOTTOMLEFT", ieFrame, "BOTTOMLEFT", PADDING, PADDING)
-    exportBtn:SetText(L["EXPORT"])
-    exportBtn:SetScript("OnClick", function()
+    local scroll = U.CreateScroll(box, editBox)
+    scroll:SetPoint("TOPLEFT", 6, -6)
+    scroll:SetPoint("BOTTOMRIGHT", -16, 6)
+
+    local exportBtn = U.CreateButton(ieFrame, L["EXPORT"], 90, 26, false, function()
         instrLabel:SetText(L["EXPORT_INSTRUCTIONS"])
         DoExport(editBox)
     end)
+    exportBtn:SetPoint("BOTTOMLEFT", PADDING, PADDING)
 
-    local importBtn = CreateFrame("Button", nil, ieFrame, "UIPanelButtonTemplate")
-    importBtn:SetSize(80, 22)
-    importBtn:SetPoint("LEFT", exportBtn, "RIGHT", 8, 0)
-    importBtn:SetText(L["IMPORT"])
-    importBtn:SetScript("OnClick", function()
-        DoImport(editBox)
-    end)
-
-    -- Switch to import mode label
-    local importLabel = CreateFrame("Button", nil, ieFrame, "UIPanelButtonTemplate")
-    importLabel:SetSize(110, 22)
-    importLabel:SetPoint("BOTTOMRIGHT", ieFrame, "BOTTOMRIGHT", -PADDING, PADDING)
-    importLabel:SetText(L["IMPORT_INSTRUCTIONS"]:sub(1, 20) .. "...")
-    importLabel:SetScript("OnClick", function()
+    -- Empties the box so an import string can be pasted
+    local clearBtn = U.CreateButton(ieFrame, L["CLEAR"], 90, 26, false, function()
         instrLabel:SetText(L["IMPORT_INSTRUCTIONS"])
         editBox:SetText("")
         editBox:SetFocus()
     end)
+    clearBtn:SetPoint("LEFT", exportBtn, "RIGHT", 8, 0)
+
+    local importBtn = U.CreateButton(ieFrame, L["IMPORT"], 90, 26, true, function()
+        DoImport(editBox)
+    end)
+    importBtn:SetPoint("BOTTOMRIGHT", -PADDING, PADDING)
 end
 
 -- ── Public API ───────────────────────────────────────────────────────────────

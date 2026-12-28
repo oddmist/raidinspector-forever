@@ -53,17 +53,15 @@ local function PlayerKey(name, realm)
 end
 
 -- ── Item link parser ──────────────────────────────────────────────────────────
--- TBC item link format:
---   |Hitem:itemID:enchantID:gem1:gem2:gem3:gem4:suffixID:uniqueID:...|h[Name]|h|r
+-- Item link format:
+--   |Hitem:itemID:enchantID:...|h[Name]|h|r
 
 function D.ParseItemLink(link)
     if not link then return nil end
 
-    -- TBC Anniversary uses retail-style item links where empty fields may be
-    -- blank (::) instead of (:0:).  Use %d* to accept empty strings, then
-    -- default to 0.
-    local itemId, enchantId, gem1, gem2, gem3, gem4 =
-        link:match("|Hitem:(%d+):(%d*):(%d*):(%d*):(%d*):(%d*):")
+    -- Empty fields may be blank (::) instead of (:0:). Use %d* to accept empty
+    -- strings, then default to 0.
+    local itemId, enchantId = link:match("|Hitem:(%d+):(%d*):")
 
     if not itemId then return nil end
 
@@ -77,20 +75,9 @@ function D.ParseItemLink(link)
         quality    = quality or 1,
         equipLoc   = equipLoc or "",
         enchantId  = tonumber(enchantId) or 0,
-        gems       = {
-            tonumber(gem1) or 0,
-            tonumber(gem2) or 0,
-            tonumber(gem3) or 0,
-            tonumber(gem4) or 0,
-        },
         -- These are filled in by HarvestInspectData after Rules checks:
-        gemSlotsExpected = 0,
-        gemsFilled       = 0,
-        gemQualities     = {},
         enchantMissing   = false,
         enchantWrong     = false,
-        gemsMissing      = false,
-        gemsLowQuality   = false,
     }
 end
 
@@ -171,8 +158,6 @@ function D.BuildRecord(name, realm, class, level)
         slots   = {},
         missingEnchants = 0,
         wrongEnchants   = 0,
-        missingGems     = 0,
-        lowQualityGems  = 0,
         status  = "ok",
     }
 end
@@ -184,10 +169,10 @@ function D.ParseItemLinkWithRetry(link)
     return D.ParseItemLink(link)
 end
 
--- Fill enchantMissing, enchantWrong, gemSlotsExpected, gemsFilled, gemsMissing
+-- Fill enchantMissing and enchantWrong
 -- Strictness depends on checkMode:
---   "presence"    — only flag an entirely MISSING enchant / EMPTY socket
---   "recommended" — also flag wrong-for-spec enchants and low-quality gems
+--   "presence"    — only flag an entirely MISSING enchant
+--   "recommended" — also flag wrong-for-spec enchants
 --   "sweat"       — same as recommended but with the BiS-only enchant whitelist
 function D.FillSlotFlags(slotData, slotId, class, spec)
     local presenceOnly = (D.GetCheckMode() == "presence")
@@ -209,62 +194,25 @@ function D.FillSlotFlags(slotData, slotId, class, spec)
             end
         end
     end
-
-    -- Gem socket flags
-    local expected = RaidInspectorRules.GetExpectedGemCount(slotData.itemLink)
-    slotData.gemSlotsExpected = expected
-
-    local filled = 0
-    slotData.gemQualities = {}
-    for idx, gemId in ipairs(slotData.gems) do
-        if gemId and gemId ~= 0 then
-            filled = filled + 1
-            local _, _, quality = GetItemInfo(gemId)
-            slotData.gemQualities[idx] = quality or 0
-        else
-            slotData.gemQualities[idx] = 0
-        end
-    end
-    slotData.gemsFilled  = filled
-    slotData.gemsMissing = (filled < expected)
-
-    -- Flag low-quality gems (green = quality 2) — ignored in presence mode
-    slotData.gemsLowQuality = false
-    if not presenceOnly then
-        for idx = 1, 4 do
-            if slotData.gemQualities[idx] == 2 and slotData.gems[idx] ~= 0 then
-                slotData.gemsLowQuality = true
-                break
-            end
-        end
-    end
 end
 
 -- Recompute per-player aggregate counts and status
 function D.ComputeAggregates(record)
     local missingEnchants = 0
     local wrongEnchants   = 0
-    local missingGems     = 0
-    local lowQualityGems  = 0
 
     for _, slot in pairs(record.slots) do
         if slot.enchantMissing  then missingEnchants = missingEnchants + 1 end
         if slot.enchantWrong    then wrongEnchants   = wrongEnchants   + 1 end
-        if slot.gemsMissing     then missingGems      = missingGems     + 1 end
-        if slot.gemsLowQuality  then lowQualityGems   = lowQualityGems  + 1 end
     end
 
     record.missingEnchants = missingEnchants
     record.wrongEnchants   = wrongEnchants
-    record.missingGems     = missingGems
-    record.lowQualityGems  = lowQualityGems
 
     if missingEnchants > 0 then
         record.status = "missing"
     elseif wrongEnchants > 0 then
         record.status = "wrong"
-    elseif missingGems > 0 or lowQualityGems > 0 then
-        record.status = "warn"
     else
         record.status = "ok"
     end
@@ -296,8 +244,6 @@ function D.StoreOffline(name, realm)
         slots   = {},
         missingEnchants = 0,
         wrongEnchants   = 0,
-        missingGems     = 0,
-        lowQualityGems  = 0,
         status  = "offline",
     }
 end
@@ -314,8 +260,6 @@ function D.StoreTimeout(name, realm)
         slots   = {},
         missingEnchants = 0,
         wrongEnchants   = 0,
-        missingGems     = 0,
-        lowQualityGems  = 0,
         status  = "timeout",
     }
 end
@@ -343,7 +287,10 @@ end
 function D.ReEvaluateAll()
     if not RaidInspectorDB or not RaidInspectorDB.players then return end
     for _, record in pairs(RaidInspectorDB.players) do
-        if record.slots then
+        -- Offline and out-of-range players have no gear to score; scoring them
+        -- would turn them into "ok" and drop them from Rescan Failed.
+        local inspected = record.status ~= "offline" and record.status ~= "timeout"
+        if inspected and record.slots then
             for slotId, slotData in pairs(record.slots) do
                 -- Reset enchant flags and recheck
                 slotData.enchantMissing = false
@@ -377,13 +324,13 @@ function D.GetFailedCount()
     return n
 end
 
--- Count of players with an actual gear issue (missing/wrong enchant or gem warning).
+-- Count of players with an actual gear issue (missing or wrong enchant).
 function D.GetIssueCount()
     local n = 0
     if RaidInspectorDB and RaidInspectorDB.players then
         for _, rec in pairs(RaidInspectorDB.players) do
             local s = rec.status
-            if s == "missing" or s == "wrong" or s == "warn" then n = n + 1 end
+            if s == "missing" or s == "wrong" then n = n + 1 end
         end
     end
     return n

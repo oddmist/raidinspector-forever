@@ -41,13 +41,12 @@ end
 -- ── Status colors ─────────────────────────────────────────────────────────────
 
 U.STATUS_COLORS = {
-    ok       = { r=0.1,  g=0.9,  b=0.1  },  -- green
-    warn     = { r=1,    g=0.85, b=0    },  -- yellow
-    wrong    = { r=1,    g=0.5,  b=0    },  -- orange
-    missing  = { r=0.9,  g=0.1,  b=0.1  },  -- red
-    unscanned= { r=0.5,  g=0.5,  b=0.5  },  -- gray
-    offline  = { r=0.4,  g=0.4,  b=0.4  },  -- dark gray (can't fix — disconnected)
-    timeout  = { r=1,    g=0.6,  b=0.1  },  -- amber (retryable — out of range)
+    ok       = { r=0.36, g=0.80, b=0.45 },  -- green
+    wrong    = { r=1,    g=0.72, b=0.25 },  -- amber
+    missing  = { r=0.95, g=0.32, b=0.30 },  -- red
+    unscanned= { r=0.45, g=0.47, b=0.52 },  -- gray
+    offline  = { r=0.45, g=0.47, b=0.52 },  -- gray (can't fix — disconnected)
+    timeout  = { r=0.50, g=0.66, b=0.86 },  -- blue (retryable — out of range)
 }
 
 function U.StatusColor(status)
@@ -56,6 +55,19 @@ end
 
 function U.SetTextColor(fontString, r, g, b)
     fontString:SetTextColor(r, g, b)
+end
+
+local STATUS_LABELS = {
+    ok        = L["STATUS_OK"],
+    wrong     = L["STATUS_WRONG"],
+    missing   = L["STATUS_MISSING"],
+    unscanned = L["STATUS_UNSCANNED"],
+    offline   = L["STATUS_OFFLINE"],
+    timeout   = L["STATUS_TIMEOUT"],
+}
+
+function U.StatusLabel(status)
+    return STATUS_LABELS[status] or L["STATUS_UNSCANNED"]
 end
 
 function U.SetStatusColor(fontString, status)
@@ -81,12 +93,6 @@ function U.StatusSummary(record)
     if record.wrongEnchants > 0 then
         table.insert(parts, string.format(L["WRONG_ENC"], record.wrongEnchants))
     end
-    if record.missingGems > 0 then
-        table.insert(parts, string.format(L["MISSING_GEMS"], record.missingGems))
-    end
-    if (record.lowQualityGems or 0) > 0 then
-        table.insert(parts, string.format(L["LOW_QUALITY_GEMS"], record.lowQualityGems))
-    end
     return table.concat(parts, ", ")
 end
 
@@ -96,54 +102,429 @@ function U.SlotName(slotId)
     return L["SLOT_" .. slotId] or ("Slot " .. slotId)
 end
 
--- ── Backdrop helper ───────────────────────────────────────────────────────────
--- TBC Classic Anniversary uses BackdropTemplateMixin (like retail).
--- The frame MUST be created with "BackdropTemplate" inherits for SetBackdrop
--- to exist. If the caller forgot, we apply the mixin here as a safety net.
+-- ── Theme ─────────────────────────────────────────────────────────────────────
+-- Dark flat panels with one orange accent. Every window is built from the
+-- helpers below, so a colour changed here changes everywhere.
 
-local BACKDROP_INFO = {
-    bgFile   = "Interface\\Tooltips\\UI-Tooltip-Background",
-    edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
-    tile     = true, tileSize = 16, edgeSize = 16,
-    insets   = { left=4, right=4, top=4, bottom=4 },
+U.COLORS = {
+    accent   = { 1.00, 0.55, 0.20 },
+    window   = { 0.075, 0.08, 0.09 },
+    sidebar  = { 0.05, 0.053, 0.06 },
+    card     = { 0.13, 0.137, 0.15 },
+    control  = { 0.105, 0.11, 0.122 },
+    line     = { 0.25, 0.26, 0.29 },
+    text     = { 0.93, 0.94, 0.96 },
+    muted    = { 0.60, 0.62, 0.67 },
+    disabled = { 0.36, 0.37, 0.41 },
 }
+local C = U.COLORS
 
-function U.SetBasicBackdrop(frame)
-    -- Apply BackdropTemplateMixin if SetBackdrop is missing
-    if not frame.SetBackdrop then
-        Mixin(frame, BackdropTemplateMixin)
-        frame:HookScript("OnSizeChanged", frame.OnBackdropSizeChanged)
-    end
-    frame:SetBackdrop(BACKDROP_INFO)
-    frame:SetBackdropColor(0.05, 0.05, 0.08, 0.95)
-    frame:SetBackdropBorderColor(0.3, 0.3, 0.35, 0.8)
-end
+local MEDIA = "Interface\\AddOns\\RaidInspector\\Media\\"
+local WHITE = "Interface\\BUTTONS\\WHITE8X8"
 
--- Solid color texture helper (avoids SetTexture(r,g,b,a) which breaks in retail-API clients)
-function U.SetSolidColor(texture, r, g, b, a)
-    texture:SetTexture("Interface\\BUTTONS\\WHITE8X8")
-    texture:SetVertexColor(r, g, b)
-    if a then texture:SetAlpha(a) end
-end
+-- Arial Narrow ships with the game but only has Latin glyphs, so other clients
+-- keep the font their locale uses.
+local LATIN = { enUS=true, enGB=true, deDE=true, frFR=true, esES=true, esMX=true, itIT=true, ptBR=true }
+local FONT  = LATIN[GetLocale()] and "Fonts\\ARIALN.TTF" or STANDARD_TEXT_FONT
 
--- Row stripe helper for alternating row backgrounds
-function U.AddRowStripe(row, index)
-    if index % 2 == 0 then
-        local stripe = row:CreateTexture(nil, "BACKGROUND")
-        stripe:SetAllPoints()
-        U.SetSolidColor(stripe, 1, 1, 1, 0.03)
-    end
-end
-
--- ── Font string helpers ───────────────────────────────────────────────────────
-
-function U.NewLabel(parent, text, size, justify)
-    local fs = parent:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-    if size then
-        local font, _, flags = fs:GetFont()
-        fs:SetFont(font, size, flags)
-    end
+function U.Text(parent, size, color, justify)
+    local fs = parent:CreateFontString(nil, "OVERLAY")
+    fs:SetFont(FONT, size or 13, "")
+    fs:SetTextColor(unpack(color or C.text))
+    fs:SetShadowColor(0, 0, 0, 0.8)
+    fs:SetShadowOffset(1, -1)
     fs:SetJustifyH(justify or "LEFT")
-    if text then fs:SetText(text) end
+    fs:SetWordWrap(false)  -- one line, cut off with "..." when too long
     return fs
+end
+
+function U.Fill(parent, layer, color, alpha)
+    local t = parent:CreateTexture(nil, layer or "BACKGROUND")
+    t:SetTexture(WHITE)
+    t:SetVertexColor(color[1], color[2], color[3], alpha or 1)
+    return t
+end
+
+function U.Icon(parent, name, size, color)
+    local t = parent:CreateTexture(nil, "ARTWORK")
+    t:SetTexture(MEDIA .. name .. ".tga")
+    t:SetSize(size, size)
+    t:SetVertexColor(unpack(color or C.text))
+    return t
+end
+
+-- One colour fading between two alphas, left to right or bottom to top.
+function U.Fade(parent, layer, color, fromAlpha, toAlpha, orientation)
+    local t = parent:CreateTexture(nil, layer or "BACKGROUND")
+    t:SetTexture(WHITE)
+    local r, g, b = unpack(color)
+    if t.SetGradient and CreateColor then
+        t:SetGradient(orientation or "HORIZONTAL",
+            CreateColor(r, g, b, fromAlpha), CreateColor(r, g, b, toAlpha))
+    else
+        t:SetVertexColor(r, g, b, math.max(fromAlpha, toAlpha) / 2)
+    end
+    return t
+end
+
+-- 1px outline; returns a function that recolours it
+function U.Outline(frame, color, alpha)
+    local edges = {}
+    for i, p in ipairs({ { "TOPLEFT", "TOPRIGHT" }, { "BOTTOMLEFT", "BOTTOMRIGHT" },
+                         { "TOPLEFT", "BOTTOMLEFT" }, { "TOPRIGHT", "BOTTOMRIGHT" } }) do
+        local t = U.Fill(frame, "BORDER", color, alpha)
+        t:SetPoint(p[1])
+        t:SetPoint(p[2])
+        if i <= 2 then t:SetHeight(1) else t:SetWidth(1) end
+        edges[i] = t
+    end
+    return function(newColor, newAlpha)
+        for _, t in ipairs(edges) do
+            t:SetVertexColor(newColor[1], newColor[2], newColor[3], newAlpha or 1)
+        end
+    end
+end
+
+-- Horizontal hairline across a frame, y counted down from its top
+function U.Rule(parent, y, left, right)
+    local t = U.Fill(parent, "ARTWORK", C.line, 0.7)
+    t:SetHeight(1)
+    t:SetPoint("TOPLEFT", left or 0, y)
+    t:SetPoint("TOPRIGHT", -(right or 0), y)
+    return t
+end
+
+function U.Tooltip(frame, getText)
+    frame:SetScript("OnEnter", function(self)
+        local text, hint = getText(self)
+        if not text or text == "" then return end
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(text, 1, 1, 1, 1, true)
+        if hint then GameTooltip:AddLine(hint, C.accent[1], C.accent[2], C.accent[3], true) end
+        GameTooltip:Show()
+    end)
+    frame:SetScript("OnLeave", function() GameTooltip:Hide() end)
+end
+
+-- ── Window ────────────────────────────────────────────────────────────────────
+
+U.HEADER_H = 62
+
+-- opts: name, width, height, kicker, title, strata, left (header indent past a sidebar)
+function U.CreateWindow(opts)
+    local f = CreateFrame("Frame", opts.name, UIParent)
+    f:SetSize(opts.width, opts.height)
+    f:SetFrameStrata(opts.strata or "MEDIUM")
+    f:SetToplevel(true)
+    f:SetMovable(true)
+    f:EnableMouse(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", f.StartMoving)
+    f:SetScript("OnDragStop",  f.StopMovingOrSizing)
+    f:SetClampedToScreen(true)
+    f:Hide()
+
+    local left = opts.left or 0
+    U.Fill(f, "BACKGROUND", C.window, 0.98):SetAllPoints()
+    U.Outline(f, C.line, 1)
+
+    -- Warm glow behind the header, accent line above and below it
+    local glow = U.Fade(f, "BORDER", C.accent, 0.02, 0.13)
+    glow:SetPoint("TOPLEFT", left, -1)
+    glow:SetPoint("TOPRIGHT", -1, -1)
+    glow:SetHeight(U.HEADER_H - 1)
+
+    local top = U.Fade(f, "ARTWORK", C.accent, 1, 0.15)
+    top:SetPoint("TOPLEFT")
+    top:SetPoint("TOPRIGHT")
+    top:SetHeight(2)
+
+    local under = U.Fade(f, "ARTWORK", C.accent, 0.9, 0)
+    under:SetPoint("TOPLEFT", left + 16, -U.HEADER_H)
+    under:SetPoint("TOPRIGHT", -16, -U.HEADER_H)
+    under:SetHeight(1)
+
+    f.kicker = U.Text(f, 11, C.accent)
+    f.kicker:SetPoint("TOPLEFT", left + 16, -13)
+    f.kicker:SetText(opts.kicker or "")
+
+    f.title = U.Text(f, 20, C.text)
+    f.title:SetPoint("TOPLEFT", left + 16, -28)
+    f.title:SetText(opts.title or "")
+
+    local close = CreateFrame("Button", nil, f)
+    close:SetSize(24, 24)
+    close:SetPoint("TOPRIGHT", -12, -19)
+    local x = U.Icon(close, "close", 16, C.muted)
+    x:SetPoint("CENTER")
+    close:SetScript("OnEnter", function() x:SetVertexColor(unpack(C.accent)) end)
+    close:SetScript("OnLeave", function() x:SetVertexColor(unpack(C.muted)) end)
+    close:SetScript("OnClick", function() f:Hide() end)
+    f.closeBtn = close
+
+    return f
+end
+
+-- ── Button ────────────────────────────────────────────────────────────────────
+-- primary = filled with the accent, for the one main action of a window
+
+function U.CreateButton(parent, text, width, height, primary, onClick)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetSize(width, height or 26)
+
+    local bg = U.Fill(b, "BACKGROUND", C.control)
+    bg:SetAllPoints()
+    local setOutline = U.Outline(b, C.line)
+
+    local label = U.Text(b, 13, C.text, "CENTER")
+    label:SetPoint("LEFT", 4, 0)
+    label:SetPoint("RIGHT", -4, 0)
+    b:SetFontString(label)
+    b:SetText(text or "")
+
+    local hovered = false
+    local function Paint()
+        local enabled = b:IsEnabled()
+        if primary and enabled then
+            bg:SetVertexColor(C.accent[1], C.accent[2], C.accent[3], hovered and 1 or 0.85)
+            label:SetTextColor(0.08, 0.06, 0.04)
+            label:SetShadowOffset(0, 0)
+            setOutline(C.accent)
+        else
+            local fill = (hovered and enabled) and C.card or C.control
+            bg:SetVertexColor(fill[1], fill[2], fill[3], 1)
+            label:SetTextColor(unpack(enabled and C.text or C.disabled))
+            label:SetShadowOffset(1, -1)
+            setOutline((hovered and enabled) and C.accent or C.line)
+        end
+    end
+    b:SetScript("OnEnter",   function() hovered = true;  Paint() end)
+    b:SetScript("OnLeave",   function() hovered = false; Paint() end)
+    b:SetScript("OnEnable",  Paint)
+    b:SetScript("OnDisable", Paint)
+    b:SetScript("OnClick",   onClick)
+    Paint()
+    return b
+end
+
+-- Small square button holding only an icon
+function U.CreateIconButton(parent, icon, size, onClick)
+    local b = U.CreateButton(parent, "", size, size, false, onClick)
+    U.Icon(b, icon, size - 8, C.text):SetPoint("CENTER")
+    return b
+end
+
+-- ── Edit box ──────────────────────────────────────────────────────────────────
+
+function U.StyleEditBox(editBox)
+    editBox:SetFont(FONT, 13, "")
+    editBox:SetTextColor(unpack(C.text))
+    editBox:SetTextInsets(8, 8, 4, 4)
+    editBox:SetAutoFocus(false)
+end
+
+-- ── Switch ────────────────────────────────────────────────────────────────────
+
+function U.CreateSwitch(parent, text, onChange)
+    local b = CreateFrame("Button", nil, parent)
+    local label = U.Text(b, 13, C.text)
+    label:SetPoint("LEFT")
+    label:SetText(text)
+    b:SetSize(label:GetStringWidth() + 42, 20)
+
+    local track = U.Icon(b, "pill", 32, C.line)
+    track:SetSize(32, 16)
+    track:SetPoint("RIGHT")
+    local knob = b:CreateTexture(nil, "OVERLAY")
+    knob:SetTexture(MEDIA .. "circle.tga")
+    knob:SetSize(12, 12)
+
+    local checked = false
+    function b:GetChecked() return checked end
+    function b:SetChecked(value)
+        checked = value and true or false
+        track:SetVertexColor(unpack(checked and C.accent or C.line))
+        knob:ClearAllPoints()
+        knob:SetPoint("CENTER", track, checked and "RIGHT" or "LEFT", checked and -8 or 8, 0)
+    end
+    b:SetChecked(false)
+    b:SetScript("OnClick", function()
+        b:SetChecked(not checked)
+        onChange(checked)
+    end)
+    return b
+end
+
+-- ── Menu and dropdown ─────────────────────────────────────────────────────────
+-- items = { { text=, checked=, func= }, ... }. One menu frame serves them all.
+
+local menu = nil
+local MENU_ROW_H = 24
+
+local function BuildMenu()
+    -- Invisible full-screen button behind the menu: a click elsewhere closes it
+    local catcher = CreateFrame("Button", nil, UIParent)
+    catcher:SetAllPoints(UIParent)
+    catcher:SetFrameStrata("FULLSCREEN_DIALOG")
+    catcher:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    catcher:SetScript("OnClick", function() catcher:Hide() end)
+    catcher:Hide()
+
+    menu = CreateFrame("Frame", nil, catcher)
+    menu:EnableMouse(true)
+    menu:SetClampedToScreen(true)
+    menu.catcher = catcher
+    menu.rows    = {}
+    U.Fill(menu, "BACKGROUND", C.sidebar):SetAllPoints()
+    U.Outline(menu, C.line)
+end
+
+local function MenuRow(i)
+    if menu.rows[i] then return menu.rows[i] end
+    local row = CreateFrame("Button", nil, menu)
+    row:SetHeight(MENU_ROW_H)
+    row:SetPoint("TOPLEFT", 1, -4 - (i - 1) * MENU_ROW_H)
+    row:SetPoint("TOPRIGHT", -1, -4 - (i - 1) * MENU_ROW_H)
+    U.Fade(row, "HIGHLIGHT", C.accent, 0.30, 0):SetAllPoints()
+    row.label = U.Text(row, 13)
+    row.label:SetPoint("LEFT", 10, 0)
+    row:SetScript("OnClick", function(self)
+        menu.catcher:Hide()
+        self.func()
+    end)
+    menu.rows[i] = row
+    return row
+end
+
+-- Opens under `anchor`, or at the mouse when anchor is nil
+function U.ShowMenu(items, anchor)
+    if not menu then BuildMenu() end
+    local width = anchor and anchor:GetWidth() or 0
+    for i, item in ipairs(items) do
+        local row = MenuRow(i)
+        row.label:SetText(item.text)
+        row.label:SetTextColor(unpack(item.checked and C.accent or C.text))
+        row.func = item.func
+        row:Show()
+        width = math.max(width, row.label:GetStringWidth() + 24)
+    end
+    for i = #items + 1, #menu.rows do menu.rows[i]:Hide() end
+
+    menu:SetSize(width, #items * MENU_ROW_H + 8)
+    menu:ClearAllPoints()
+    if anchor then
+        menu:SetPoint("TOPLEFT", anchor, "BOTTOMLEFT", 0, -2)
+    else
+        local x, y = GetCursorPosition()
+        local scale = UIParent:GetEffectiveScale()
+        menu:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", x / scale, y / scale)
+    end
+    menu.catcher:Show()
+end
+
+function U.CreateDropdown(parent, width, placeholder, getItems)
+    local b = U.CreateButton(parent, placeholder, width, 26, false, function(self)
+        local items = getItems()
+        if #items > 0 then U.ShowMenu(items, self) end
+    end)
+    local label = b:GetFontString()
+    label:SetJustifyH("LEFT")
+    label:ClearAllPoints()
+    label:SetPoint("LEFT", 10, 0)
+    label:SetPoint("RIGHT", -24, 0)
+    U.Icon(b, "chevron", 14, C.muted):SetPoint("RIGHT", -8, 0)
+    return b
+end
+
+-- ── Scroll area ───────────────────────────────────────────────────────────────
+-- Mouse wheel plus a slim draggable thumb. Anchor the returned ScrollFrame and
+-- leave 10px free on its right for the thumb.
+
+function U.CreateScroll(parent, child, step)
+    local sf = CreateFrame("ScrollFrame", nil, parent)
+    child:SetParent(sf)
+    sf:SetScrollChild(child)
+    sf:EnableMouseWheel(true)
+
+    local rail = CreateFrame("Frame", nil, sf)
+    rail:SetWidth(6)
+    rail:SetPoint("TOPLEFT", sf, "TOPRIGHT", 4, 0)
+    rail:SetPoint("BOTTOMLEFT", sf, "BOTTOMRIGHT", 4, 0)
+    U.Fill(rail, "BACKGROUND", C.sidebar):SetAllPoints()
+
+    local thumb = CreateFrame("Button", nil, rail)
+    thumb:SetWidth(6)
+    local fill = U.Fill(thumb, "ARTWORK", C.line)
+    fill:SetAllPoints()
+
+    local function Range() return sf:GetVerticalScrollRange() or 0 end
+
+    local function Update()
+        local range, height = Range(), sf:GetHeight()
+        if range < 1 or height <= 0 then
+            rail:Hide()
+            return
+        end
+        rail:Show()
+        local size = math.max(24, height * height / (height + range))
+        thumb:SetHeight(size)
+        thumb:ClearAllPoints()
+        thumb:SetPoint("TOP", rail, "TOP", 0, -(sf:GetVerticalScroll() / range) * (height - size))
+    end
+
+    local function ScrollTo(value)
+        sf:SetVerticalScroll(math.max(0, math.min(Range(), value)))
+        Update()
+    end
+
+    sf:SetScript("OnMouseWheel", function(_, delta) ScrollTo(sf:GetVerticalScroll() - delta * (step or 40)) end)
+    sf:SetScript("OnScrollRangeChanged", function() ScrollTo(sf:GetVerticalScroll()) end)
+    sf:SetScript("OnSizeChanged", Update)
+
+    local function MouseY()
+        local _, y = GetCursorPosition()
+        return y / sf:GetEffectiveScale()
+    end
+    local function StopDrag()
+        thumb:SetScript("OnUpdate", nil)
+        fill:SetVertexColor(unpack(C.line))
+    end
+    thumb:SetScript("OnMouseDown", function()
+        local startY, startScroll = MouseY(), sf:GetVerticalScroll()
+        fill:SetVertexColor(unpack(C.accent))
+        thumb:SetScript("OnUpdate", function()
+            local travel = sf:GetHeight() - thumb:GetHeight()
+            if travel > 0 then
+                ScrollTo(startScroll + (startY - MouseY()) / travel * Range())
+            end
+        end)
+    end)
+    thumb:SetScript("OnMouseUp", StopDrag)
+    thumb:SetScript("OnHide", StopDrag)
+
+    Update()
+    return sf
+end
+
+-- ── Table ─────────────────────────────────────────────────────────────────────
+
+U.ROW_H = 26
+
+-- columns = { { text=, x= }, ... }; draws the captions and the line under them
+function U.TableHeader(parent, columns, y, left, right)
+    for _, col in ipairs(columns) do
+        local fs = U.Text(parent, 12, C.accent)
+        fs:SetPoint("TOPLEFT", left + col.x, y)
+        fs:SetText(col.text)
+    end
+    U.Rule(parent, y - 18, left, right)
+end
+
+-- Row background plus a coloured bar on its left edge (row.bar)
+function U.StyleRow(row, index)
+    U.Fill(row, "BACKGROUND", C.card, index % 2 == 1 and 0.75 or 0.35):SetAllPoints()
+    row.bar = U.Fill(row, "ARTWORK", C.line)
+    row.bar:SetPoint("TOPLEFT")
+    row.bar:SetPoint("BOTTOMLEFT")
+    row.bar:SetWidth(3)
 end

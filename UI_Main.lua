@@ -5,22 +5,25 @@ local UI  = RaidInspectorUI
 local U   = RaidInspectorUIUtil
 local L   = RaidInspectorL
 
-local WINDOW_W  = 840
-local WINDOW_H  = 500
-local ROW_H     = 24
-local VISIBLE_ROWS = 18
-local PADDING   = 10
+local C   = U.COLORS
 
--- Column X positions (left edge within content area)
-local COL_NAME      = 0
-local COL_CLASS     = 200
-local COL_STATUS    = 360
-local COL_ISSUES    = 460
+local WINDOW_W  = 900
+local WINDOW_H  = 560
+local SIDEBAR_W = 186
+local FOOTER_H  = 46
+local PADDING   = 16
+local ROW_H     = U.ROW_H
+local MAX_ROWS  = 40
+
+-- Column X positions (left edge within a row)
+local COL_NAME      = 12
+local COL_CLASS     = 160
+local COL_STATUS    = 340
+local COL_ISSUES    = 440
 
 -- ── Frames ────────────────────────────────────────────────────────────────────
 
 local mainFrame      = nil
-local scrollFrame    = nil
 local contentFrame   = nil
 local progressBar    = nil
 local progressLabel  = nil
@@ -29,320 +32,295 @@ local stopBtn        = nil
 local resetBtn       = nil
 local whisperBtn     = nil
 local announceBtn    = nil
-local editorBtn      = nil
 local targetBtn      = nil
 local rescanFailedBtn = nil  -- batch re-inspect of out-of-range targets
-local modeDropdown   = nil   -- strictness picker (Presence/Recommended/Sweat)
-local filterCheck    = nil
+local modeButtons    = {}    -- [mode] = sidebar entry (Presence/Recommended/Sweat)
+local modeTip        = nil   -- one-line explanation of the active mode
 local countsText     = nil   -- footer "N inspected · N issues · N out of range"
-local rowFrames      = {}   -- pre-created row frames (pool of VISIBLE_ROWS)
+local emptyText      = nil   -- shown instead of an empty table
+local rowFrames      = {}   -- pre-created row frames
 local rowData        = {}   -- ordered list of {key, record} currently displayed
 
 local filterIssuesOnly = false
 local selectedKey      = nil  -- player key of the selected row in the main list
 
-local FOOTER_H = 30  -- reserved height for the footer strip below the table
-
--- Strictness mode metadata (label + ordered list for the dropdown)
-local MODE_ORDER  = { "presence", "recommended", "sweat" }
-local MODE_LABELS = {
-    presence    = RaidInspectorL["MODE_PRESENCE"],
-    recommended = RaidInspectorL["MODE_RECOMMENDED"],
-    sweat       = RaidInspectorL["MODE_SWEAT"],
+-- Strictness modes in sidebar order
+local MODES = {
+    { id="presence",    label=L["MODE_PRESENCE"],    tip=L["MODE_PRESENCE_TIP"]    },
+    { id="recommended", label=L["MODE_RECOMMENDED"], tip=L["MODE_RECOMMENDED_TIP"] },
+    { id="sweat",       label=L["MODE_SWEAT"],       tip=L["MODE_SWEAT_TIP"]       },
 }
+
+local function AddonVersion()
+    local getMeta = C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
+    return getMeta and getMeta("RaidInspector", "Version") or ""
+end
+
+-- ── Sidebar ───────────────────────────────────────────────────────────────────
+
+local function SidebarCaption(parent, text, y)
+    local fs = U.Text(parent, 11, C.accent)
+    fs:SetPoint("TOPLEFT", PADDING, y)
+    fs:SetText(text)
+    local rule = U.Fill(parent, "ARTWORK", C.line, 0.7)
+    rule:SetHeight(1)
+    rule:SetPoint("LEFT", fs, "RIGHT", 8, 0)
+    rule:SetPoint("RIGHT", parent, "TOPRIGHT", -PADDING, y - 6)
+end
+
+local function SidebarEntry(parent, icon, text, y, onClick)
+    local b = CreateFrame("Button", nil, parent)
+    b:SetHeight(30)
+    b:SetPoint("TOPLEFT", 1, y)
+    b:SetPoint("TOPRIGHT", -1, y)
+
+    U.Fill(b, "HIGHLIGHT", C.text, 0.05):SetAllPoints()
+    local glow = U.Fade(b, "BACKGROUND", C.accent, 0.30, 0)
+    glow:SetAllPoints()
+    local bar = U.Fill(b, "ARTWORK", C.accent)
+    bar:SetPoint("TOPLEFT")
+    bar:SetPoint("BOTTOMLEFT")
+    bar:SetWidth(3)
+
+    local tex = U.Icon(b, icon, 16, C.muted)
+    tex:SetPoint("LEFT", PADDING, 0)
+    local label = U.Text(b, 14)
+    label:SetPoint("LEFT", tex, "RIGHT", 10, 0)
+    label:SetText(text)
+
+    function b:SetActive(active)
+        glow:SetShown(active)
+        bar:SetShown(active)
+        tex:SetVertexColor(unpack(active and C.accent or C.muted))
+        label:SetTextColor(unpack(active and C.text or C.muted))
+    end
+    b:SetActive(false)
+    b:SetScript("OnClick", onClick)
+    return b
+end
+
+local function UpdateModes()
+    local current = RaidInspectorData.GetCheckMode()
+    for _, m in ipairs(MODES) do
+        modeButtons[m.id]:SetActive(m.id == current)
+        if m.id == current then modeTip:SetText(m.tip) end
+    end
+end
+
+local function BuildSidebar()
+    local side = CreateFrame("Frame", nil, mainFrame)
+    side:SetPoint("TOPLEFT", 1, -2)
+    side:SetPoint("BOTTOMLEFT", 1, 1)
+    side:SetWidth(SIDEBAR_W)
+    U.Fill(side, "BACKGROUND", C.sidebar):SetAllPoints()
+    local edge = U.Fill(side, "ARTWORK", C.line)
+    edge:SetWidth(1)
+    edge:SetPoint("TOPRIGHT")
+    edge:SetPoint("BOTTOMRIGHT")
+
+    -- Brand
+    local glow = U.Fade(side, "BORDER", C.accent, 0.16, 0)
+    glow:SetPoint("TOPLEFT")
+    glow:SetPoint("TOPRIGHT")
+    glow:SetHeight(U.HEADER_H - 2)
+    U.Rule(side, -(U.HEADER_H - 2))
+
+    local logo = U.Icon(side, "logo", 34, C.accent)
+    logo:SetPoint("TOPLEFT", PADDING - 2, -13)
+    local brandTop = U.Text(side, 17, C.text)
+    brandTop:SetPoint("TOPLEFT", logo, "TOPRIGHT", 10, 1)
+    brandTop:SetText(L["BRAND_TOP"])
+    local brandBottom = U.Text(side, 14, C.accent)
+    brandBottom:SetPoint("TOPLEFT", brandTop, "BOTTOMLEFT", 0, -2)
+    brandBottom:SetText(L["BRAND_BOTTOM"])
+
+    -- Strictness picker
+    SidebarCaption(side, L["MODE_LABEL"], -80)
+    local y = -100
+    for _, m in ipairs(MODES) do
+        local id = m.id
+        modeButtons[id] = SidebarEntry(side, "mode_" .. id, m.label, y, function()
+            RaidInspectorData.SetCheckMode(id)
+            -- Repaints an open detail panel as well as this window
+            RaidInspector.Fire("SCAN_UPDATED")
+        end)
+        y = y - 32
+    end
+    modeTip = U.Text(side, 12, C.muted)
+    modeTip:SetWordWrap(true)
+    modeTip:SetWidth(SIDEBAR_W - 2 * PADDING)
+    modeTip:SetPoint("TOPLEFT", PADDING, y - 8)
+
+    -- Tools
+    y = y - 68
+    SidebarCaption(side, L["TOOLS"], y)
+    SidebarEntry(side, "editor", L["EDITOR_TITLE"], y - 20, function()
+        RaidInspectorUIEditor.Toggle()
+    end)
+    SidebarEntry(side, "transfer", L["IMPORT_EXPORT"], y - 52, function()
+        RaidInspectorUIImportExport.Toggle()
+    end)
+
+    local version = U.Text(side, 11, C.disabled)
+    version:SetPoint("BOTTOMLEFT", PADDING, 12)
+    version:SetText("v" .. AddonVersion())
+end
+
+-- ── Player rows ───────────────────────────────────────────────────────────────
+
+local function UpdateSelection()
+    for _, r in ipairs(rowFrames) do
+        r.selTex:SetShown(r.playerKey ~= nil and r.playerKey == selectedKey)
+    end
+end
+
+local function BuildRow(i)
+    local row = CreateFrame("Button", nil, contentFrame)
+    row:SetHeight(ROW_H - 2)
+    row:SetPoint("TOPLEFT",  0, -(i-1) * ROW_H)
+    row:SetPoint("TOPRIGHT", 0, -(i-1) * ROW_H)
+    U.StyleRow(row, i)
+    U.Fill(row, "HIGHLIGHT", C.text, 0.05):SetAllPoints()
+
+    -- Selection highlight (persistent, not just hover)
+    row.selTex = U.Fade(row, "BORDER", C.accent, 0.28, 0.03)
+    row.selTex:SetAllPoints()
+    row.selTex:Hide()
+
+    local function Cell(x, width)
+        local fs = U.Text(row, 13)
+        fs:SetPoint("LEFT", x, 0)
+        fs:SetWidth(width)
+        return fs
+    end
+    row.nameText   = Cell(COL_NAME, COL_CLASS - COL_NAME - 8)
+    row.classText  = Cell(COL_CLASS, COL_STATUS - COL_CLASS - 8)
+    row.statusText = Cell(COL_STATUS + 14, COL_ISSUES - COL_STATUS - 22)
+    row.issueText  = Cell(COL_ISSUES, WINDOW_W - SIDEBAR_W - 2 * PADDING - 10 - COL_ISSUES - 8)
+
+    row.dot = U.Icon(row, "circle", 8, C.muted)
+    row.dot:SetPoint("LEFT", COL_STATUS, 0)
+
+    row:SetScript("OnClick", function()
+        if not row.playerKey then return end
+        selectedKey = row.playerKey
+        UpdateSelection()
+        RaidInspectorUIDetail.ShowPlayer(row.playerKey)
+    end)
+    row:Hide()
+    return row
+end
 
 -- ── Build main window ─────────────────────────────────────────────────────────
 
 local function BuildMainWindow()
-    mainFrame = CreateFrame("Frame", "RaidInspectorMainFrame", UIParent, "BackdropTemplate")
-    mainFrame:SetSize(WINDOW_W, WINDOW_H)
+    mainFrame = U.CreateWindow({
+        name = "RaidInspectorMainFrame", width = WINDOW_W, height = WINDOW_H,
+        left = SIDEBAR_W, kicker = L["GEAR_CHECK"], title = L["RAID_OVERVIEW"],
+    })
     mainFrame:SetPoint("CENTER", UIParent, "CENTER")
-    mainFrame:SetMovable(true)
-    mainFrame:EnableMouse(true)
-    mainFrame:RegisterForDrag("LeftButton")
-    mainFrame:SetScript("OnDragStart", mainFrame.StartMoving)
-    mainFrame:SetScript("OnDragStop",  mainFrame.StopMovingOrSizing)
-    mainFrame:SetClampedToScreen(true)
-    mainFrame:Hide()
-    U.SetBasicBackdrop(mainFrame)
+    BuildSidebar()
 
-    -- ── Row 1: Title + Close button ──────────────────────────────────────────
-    local title = mainFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
-    title:SetPoint("TOPLEFT", mainFrame, "TOPLEFT", PADDING + 4, -PADDING)
-    title:SetText(L["ADDON_NAME"])
+    local left = SIDEBAR_W + PADDING  -- content starts right of the sidebar
 
-    local closeBtn = CreateFrame("Button", nil, mainFrame, "UIPanelCloseButton")
-    closeBtn:SetPoint("TOPRIGHT", mainFrame, "TOPRIGHT", -2, -2)
-    closeBtn:SetScript("OnClick", function() mainFrame:Hide() end)
-
-    -- ── Top action bar: gather data + how strict to judge ────────────────────
-    -- Layout: [Scan/Stop] [Rescan Failed (N)] [Target]   [====progress====]   Mode: [▾]
-    local row2Y = -32
-
-    -- Scan / Stop (far left)
-    scanBtn = CreateFrame("Button", nil, mainFrame, "UIPanelButtonTemplate")
-    scanBtn:SetSize(60, 22)
-    scanBtn:SetPoint("TOPLEFT", mainFrame, "TOPLEFT", PADDING, row2Y)
-    scanBtn:SetText(L["SCAN"])
-    scanBtn:SetScript("OnClick", function()
+    -- ── Header actions: gather data ──────────────────────────────────────────
+    -- Layout: [Rescan Failed (N)] [Target] [Scan/Stop]  ✕
+    scanBtn = U.CreateButton(mainFrame, L["SCAN"], 84, 26, true, function()
         if not IsInGroup() then
             print("|cff00ccff[TRI]|r " .. L["NOT_IN_GROUP"])
             return
         end
         RaidInspectorInspect.StartScan()
     end)
+    scanBtn:SetPoint("RIGHT", mainFrame.closeBtn, "LEFT", -12, 0)
 
-    stopBtn = CreateFrame("Button", nil, mainFrame, "UIPanelButtonTemplate")
-    stopBtn:SetSize(60, 22)
-    stopBtn:SetPoint("TOPLEFT", mainFrame, "TOPLEFT", PADDING, row2Y)
-    stopBtn:SetText(L["STOP"])
-    stopBtn:Hide()
-    stopBtn:SetScript("OnClick", function()
+    stopBtn = U.CreateButton(mainFrame, L["STOP"], 84, 26, false, function()
         RaidInspectorInspect.StopScan()
-        stopBtn:Hide()
-        scanBtn:Show()
         UI.Refresh()
     end)
+    stopBtn:SetAllPoints(scanBtn)
+    stopBtn:Hide()
 
-    -- Rescan Failed (N) — batch re-inspect of out-of-range targets
-    rescanFailedBtn = CreateFrame("Button", nil, mainFrame, "UIPanelButtonTemplate")
-    rescanFailedBtn:SetSize(124, 22)
-    rescanFailedBtn:SetPoint("LEFT", scanBtn, "RIGHT", 6, 0)
-    rescanFailedBtn:SetText(L["RESCAN_FAILED"])
-    rescanFailedBtn:SetScript("OnClick", function()
-        RaidInspectorInspect.RescanFailed()
-    end)
-
-    -- Target (inspect current target)
-    targetBtn = CreateFrame("Button", nil, mainFrame, "UIPanelButtonTemplate")
-    targetBtn:SetSize(60, 22)
-    targetBtn:SetPoint("LEFT", rescanFailedBtn, "RIGHT", 6, 0)
-    targetBtn:SetText(L["TARGET"])
-    targetBtn:SetScript("OnClick", function()
+    -- Inspect current target
+    targetBtn = U.CreateButton(mainFrame, L["TARGET"], 74, 26, false, function()
         RaidInspectorInspect.InspectTarget()
     end)
+    targetBtn:SetPoint("RIGHT", scanBtn, "LEFT", -8, 0)
 
-    -- Mode dropdown (far right) — strictness picker
-    modeDropdown = CreateFrame("Frame", "RaidInspectorModeDropdown", mainFrame, "UIDropDownMenuTemplate")
-    modeDropdown:SetPoint("TOPRIGHT", mainFrame, "TOPRIGHT", -PADDING + 16, row2Y + 4)
-    UIDropDownMenu_SetWidth(modeDropdown, 100)
-    UIDropDownMenu_Initialize(modeDropdown, function(_, level)
-        local cur = RaidInspectorData.GetCheckMode()
-        for _, m in ipairs(MODE_ORDER) do
-            local info = UIDropDownMenu_CreateInfo()
-            info.text    = MODE_LABELS[m]
-            info.value   = m
-            info.checked = (cur == m)
-            info.func    = function(btn)
-                RaidInspectorData.SetCheckMode(btn.value)
-                UIDropDownMenu_SetSelectedValue(modeDropdown, btn.value)
-                UIDropDownMenu_SetText(modeDropdown, MODE_LABELS[btn.value])
-                UI.Refresh()
-            end
-            UIDropDownMenu_AddButton(info, level)
-        end
+    -- Rescan Failed (N) — batch re-inspect of out-of-range targets
+    rescanFailedBtn = U.CreateButton(mainFrame, L["RESCAN_FAILED"], 130, 26, false, function()
+        RaidInspectorInspect.RescanFailed()
     end)
-    do
-        local cur = RaidInspectorData.GetCheckMode()
-        UIDropDownMenu_SetSelectedValue(modeDropdown, cur)
-        UIDropDownMenu_SetText(modeDropdown, MODE_LABELS[cur])
-    end
+    rescanFailedBtn:SetPoint("RIGHT", targetBtn, "LEFT", -8, 0)
 
-    local modeLabel = mainFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    modeLabel:SetPoint("RIGHT", modeDropdown, "LEFT", 4, 2)
-    modeLabel:SetText(L["MODE_LABEL"])
+    -- ── Scan progress and list filter ────────────────────────────────────────
+    progressLabel = U.Text(mainFrame, 13, C.muted)
+    progressLabel:SetPoint("TOPLEFT", left, -(U.HEADER_H + 14))
 
-    -- Progress bar fills the space between Target and the Mode label
-    local barBg = CreateFrame("StatusBar", nil, mainFrame)
-    barBg:SetPoint("LEFT",  targetBtn, "RIGHT", 10, 0)
-    barBg:SetPoint("RIGHT", modeLabel, "LEFT", -10, 0)
-    barBg:SetHeight(14)
-    barBg:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
-    barBg:SetStatusBarColor(0.2, 0.2, 0.2)
-    barBg:SetMinMaxValues(0, 1)
-    barBg:SetValue(0)
+    local filterSwitch = U.CreateSwitch(mainFrame, L["ISSUES_ONLY"], function(checked)
+        filterIssuesOnly = checked
+        UI.Refresh()
+    end)
+    filterSwitch:SetPoint("TOPRIGHT", -PADDING, -(U.HEADER_H + 11))
 
     progressBar = CreateFrame("StatusBar", nil, mainFrame)
-    progressBar:SetAllPoints(barBg)
-    progressBar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
-    progressBar:SetStatusBarColor(0.1, 0.7, 0.1)
+    progressBar:SetPoint("TOPLEFT",  left, -(U.HEADER_H + 38))
+    progressBar:SetPoint("TOPRIGHT", -PADDING, -(U.HEADER_H + 38))
+    progressBar:SetHeight(3)
+    progressBar:SetStatusBarTexture("Interface\\BUTTONS\\WHITE8X8")
+    progressBar:SetStatusBarColor(unpack(C.accent))
     progressBar:SetMinMaxValues(0, 1)
     progressBar:SetValue(0)
+    U.Fill(progressBar, "BACKGROUND", C.card):SetAllPoints()
 
-    progressLabel = progressBar:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    progressLabel:SetPoint("CENTER", progressBar, "CENTER", 0, 0)
-    progressLabel:SetText("")
+    -- ── Table ────────────────────────────────────────────────────────────────
+    local tableY = -(U.HEADER_H + 52)
+    U.TableHeader(mainFrame, {
+        { text=L["COL_NAME"],       x=COL_NAME   },
+        { text=L["COL_CLASS_SPEC"], x=COL_CLASS  },
+        { text=L["COL_STATUS"],     x=COL_STATUS },
+        { text=L["COL_ISSUES"],     x=COL_ISSUES },
+    }, tableY, left, PADDING)
 
-    -- ── Footer: review + act on results (below the table) ────────────────────
-    -- Layout: [Reset][Editor]   [Whisper][Announce]   …counts…   ☐ Issues Only
-    local footerY = PADDING + 4
+    contentFrame = CreateFrame("Frame", nil, mainFrame)
+    contentFrame:SetSize(WINDOW_W - left - PADDING - 10, ROW_H)
+    local scrollFrame = U.CreateScroll(mainFrame, contentFrame, ROW_H * 2)
+    scrollFrame:SetPoint("TOPLEFT",     left, tableY - 22)
+    scrollFrame:SetPoint("BOTTOMRIGHT", -(PADDING + 10), FOOTER_H + 6)
 
-    local fdiv = mainFrame:CreateTexture(nil, "ARTWORK")
-    fdiv:SetPoint("BOTTOMLEFT",  mainFrame, "BOTTOMLEFT",  PADDING,  FOOTER_H + PADDING - 4)
-    fdiv:SetPoint("BOTTOMRIGHT", mainFrame, "BOTTOMRIGHT", -PADDING, FOOTER_H + PADDING - 4)
-    fdiv:SetHeight(1)
-    U.SetSolidColor(fdiv, 0.4, 0.4, 0.5, 0.3)
+    for i = 1, MAX_ROWS do rowFrames[i] = BuildRow(i) end
 
-    -- Manage cluster (far left)
-    resetBtn = CreateFrame("Button", nil, mainFrame, "UIPanelButtonTemplate")
-    resetBtn:SetSize(60, 22)
-    resetBtn:SetPoint("BOTTOMLEFT", mainFrame, "BOTTOMLEFT", PADDING, footerY)
-    resetBtn:SetText(L["RESET"])
-    resetBtn:SetScript("OnClick", function()
+    emptyText = U.Text(mainFrame, 14, C.muted, "CENTER")
+    emptyText:SetPoint("CENTER", scrollFrame, "CENTER", 0, 20)
+
+    -- ── Footer: review + act on results ──────────────────────────────────────
+    -- Layout: …counts…   [Reset] [Whisper] [Announce]
+    local foot = U.Fill(mainFrame, "BORDER", C.sidebar)
+    foot:SetPoint("BOTTOMLEFT", SIDEBAR_W + 1, 1)
+    foot:SetPoint("BOTTOMRIGHT", -1, 1)
+    foot:SetHeight(FOOTER_H - 1)
+    U.Rule(mainFrame, -(WINDOW_H - FOOTER_H), SIDEBAR_W + 1, 1)
+
+    announceBtn = U.CreateButton(mainFrame, L["ANNOUNCE"], 92, 26, false, function()
+        RaidInspectorBroadcast.ConfirmAnnounce()
+    end)
+    announceBtn:SetPoint("BOTTOMRIGHT", -PADDING, 10)
+
+    whisperBtn = U.CreateButton(mainFrame, L["WHISPER"], 84, 26, false, function()
+        RaidInspectorBroadcast.WhisperAll()
+    end)
+    whisperBtn:SetPoint("RIGHT", announceBtn, "LEFT", -8, 0)
+
+    resetBtn = U.CreateButton(mainFrame, L["RESET"], 70, 26, false, function()
         RaidInspectorInspect.StopScan()
         RaidInspectorData.ClearAll()
         RaidInspector.Fire("DATA_CLEARED")
     end)
+    resetBtn:SetPoint("RIGHT", whisperBtn, "LEFT", -8, 0)
 
-    editorBtn = CreateFrame("Button", nil, mainFrame, "UIPanelButtonTemplate")
-    editorBtn:SetSize(60, 22)
-    editorBtn:SetPoint("LEFT", resetBtn, "RIGHT", 4, 0)
-    editorBtn:SetText(L["EDITOR"])
-    editorBtn:SetScript("OnClick", function()
-        RaidInspectorUIEditor.Toggle()
-    end)
-
-    -- Broadcast cluster (acts on the results above)
-    whisperBtn = CreateFrame("Button", nil, mainFrame, "UIPanelButtonTemplate")
-    whisperBtn:SetSize(72, 22)
-    whisperBtn:SetPoint("LEFT", editorBtn, "RIGHT", 16, 0)
-    whisperBtn:SetText(L["WHISPER"])
-    whisperBtn:SetScript("OnClick", function()
-        RaidInspectorBroadcast.WhisperAll()
-    end)
-
-    announceBtn = CreateFrame("Button", nil, mainFrame, "UIPanelButtonTemplate")
-    announceBtn:SetSize(76, 22)
-    announceBtn:SetPoint("LEFT", whisperBtn, "RIGHT", 4, 0)
-    announceBtn:SetText(L["ANNOUNCE"])
-    announceBtn:SetScript("OnClick", function()
-        RaidInspectorBroadcast.ConfirmAnnounce()
-    end)
-
-    -- Issues-only filter (far right)
-    filterCheck = CreateFrame("CheckButton", nil, mainFrame, "UICheckButtonTemplate")
-    filterCheck:SetSize(20, 20)
-    filterCheck:SetPoint("BOTTOMRIGHT", mainFrame, "BOTTOMRIGHT", -PADDING, footerY)
-    local filterLabel = mainFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    filterLabel:SetPoint("RIGHT", filterCheck, "LEFT", -2, 0)
-    filterLabel:SetText(L["ISSUES_ONLY"])
-    filterCheck:SetChecked(filterIssuesOnly)
-    filterCheck:SetScript("OnClick", function(self)
-        filterIssuesOnly = self:GetChecked()
-        UI.Refresh()
-    end)
-
-    -- Live counts (between broadcast cluster and the filter)
-    countsText = mainFrame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-    countsText:SetPoint("LEFT",  announceBtn, "RIGHT", 16, 4)
-    countsText:SetPoint("RIGHT", filterLabel, "LEFT", -12, 0)
-    countsText:SetJustifyH("LEFT")
-    countsText:SetTextColor(0.7, 0.7, 0.8)
-    countsText:SetText("")
-
-    -- ── Row 3: Column headers ────────────────────────────────────────────────
-    local headerY = -58
-    local headers = {
-        { text=L["COL_NAME"],       x=PADDING + COL_NAME  },
-        { text=L["COL_CLASS_SPEC"], x=PADDING + COL_CLASS },
-        { text=L["COL_STATUS"],     x=PADDING + COL_STATUS},
-        { text=L["COL_ISSUES"],     x=PADDING + COL_ISSUES},
-    }
-    for _, h in ipairs(headers) do
-        local fs = mainFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        fs:SetPoint("TOPLEFT", mainFrame, "TOPLEFT", h.x, headerY)
-        fs:SetText(h.text)
-        fs:SetTextColor(0.85, 0.85, 0.65)
-    end
-
-    -- Divider line
-    local div = mainFrame:CreateTexture(nil, "ARTWORK")
-    div:SetPoint("TOPLEFT",  mainFrame, "TOPLEFT",  PADDING, -72)
-    div:SetPoint("TOPRIGHT", mainFrame, "TOPRIGHT", -PADDING, -72)
-    div:SetHeight(1)
-    U.SetSolidColor(div, 0.4, 0.4, 0.5, 0.3)
-
-    -- Scroll frame
-    scrollFrame = CreateFrame("ScrollFrame", "RaidInspectorScrollFrame", mainFrame, "UIPanelScrollFrameTemplate")
-    scrollFrame:SetPoint("TOPLEFT",     mainFrame, "TOPLEFT",     PADDING,  -76)
-    scrollFrame:SetPoint("BOTTOMRIGHT", mainFrame, "BOTTOMRIGHT", -28,      PADDING + FOOTER_H)
-
-    contentFrame = CreateFrame("Frame", "RaidInspectorContentFrame", scrollFrame)
-    contentFrame:SetSize(WINDOW_W - 40, ROW_H * 40)
-    scrollFrame:SetScrollChild(contentFrame)
-
-    -- Pre-create row frames
-    for i = 1, 40 do
-        local row = CreateFrame("Button", nil, contentFrame)
-        row:SetHeight(ROW_H)
-        row:SetPoint("TOPLEFT",  contentFrame, "TOPLEFT",  0,       -(i-1) * ROW_H)
-        row:SetPoint("TOPRIGHT", contentFrame, "TOPRIGHT", -PADDING, -(i-1) * ROW_H)
-
-        -- Row striping
-        U.AddRowStripe(row, i)
-
-        -- Highlight on hover
-        local hl = row:CreateTexture(nil, "HIGHLIGHT")
-        hl:SetAllPoints()
-        U.SetSolidColor(hl, 1, 1, 1, 0.06)
-
-        -- Status dot
-        local dot = row:CreateTexture(nil, "ARTWORK")
-        dot:SetSize(8, 8)
-        dot:SetPoint("LEFT", row, "LEFT", COL_STATUS, 0)
-        dot:SetTexture("Interface\\BUTTONS\\WHITE8X8")
-        dot:SetVertexColor(0.5, 0.5, 0.5)
-
-        -- Name
-        local nameText = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        nameText:SetPoint("LEFT", row, "LEFT", COL_NAME, 0)
-        nameText:SetWidth(190)
-        nameText:SetJustifyH("LEFT")
-
-        -- Class/Spec
-        local classText = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        classText:SetPoint("LEFT", row, "LEFT", COL_CLASS, 0)
-        classText:SetWidth(155)
-        classText:SetJustifyH("LEFT")
-
-        -- Issues
-        local issueText = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        issueText:SetPoint("LEFT", row, "LEFT", COL_ISSUES, 0)
-        issueText:SetWidth(220)
-        issueText:SetJustifyH("LEFT")
-
-        -- Selection highlight (persistent, not just hover)
-        local sel = row:CreateTexture(nil, "BACKGROUND", nil, 1)
-        sel:SetAllPoints()
-        U.SetSolidColor(sel, 0.3, 0.6, 1.0, 0.15)
-        sel:Hide()
-
-        row.dot       = dot
-        row.nameText  = nameText
-        row.classText = classText
-        row.issueText = issueText
-        row.selTex    = sel
-        row:Hide()
-
-        row:SetScript("OnClick", function()
-            if row.playerKey then
-                selectedKey = row.playerKey
-                -- Update selection highlight on all rows
-                for _, r in ipairs(rowFrames) do
-                    if r.selTex then
-                        if r.playerKey == selectedKey then
-                            r.selTex:Show()
-                        else
-                            r.selTex:Hide()
-                        end
-                    end
-                end
-                RaidInspectorUIDetail.ShowPlayer(row.playerKey)
-            end
-        end)
-
-        rowFrames[i] = row
-    end
+    countsText = U.Text(mainFrame, 13, C.muted)
+    countsText:SetPoint("BOTTOMLEFT", left, 17)
+    countsText:SetPoint("RIGHT", resetBtn, "LEFT", -12, 0)
 end
 
 -- ── Row update ────────────────────────────────────────────────────────────────
@@ -370,15 +348,16 @@ local function UpdateRow(rowIdx, key, record)
     row.classText:SetText(classStr .. " - " .. specLabel)
     row.classText:SetTextColor(cc.r, cc.g, cc.b)
 
-    -- Status dot
+    row.bar:SetVertexColor(cc.r, cc.g, cc.b)
+
+    -- Status dot + label
     local sc = U.StatusColor(status)
     row.dot:SetVertexColor(sc.r, sc.g, sc.b)
+    row.statusText:SetText(U.StatusLabel(status))
+    row.statusText:SetTextColor(sc.r, sc.g, sc.b)
 
     -- Issues summary
-    local summary = U.StatusSummary(record)
-    row.issueText:SetText(summary)
-    local ic = U.StatusColor(status)
-    row.issueText:SetTextColor(ic.r, ic.g, ic.b)
+    row.issueText:SetText(U.StatusSummary(record))
 end
 
 -- ── Refresh ───────────────────────────────────────────────────────────────────
@@ -394,11 +373,11 @@ function UI.Refresh()
         table.insert(rowData, { key=key, record=record })
     end
 
-    -- Sort: missing first, then wrong, then warn, then ok, then unscanned/offline
-    local statusOrder = { missing=1, wrong=2, warn=3, ok=4, unscanned=5, offline=6, timeout=6 }
+    -- Sort: missing first, then wrong, then ok, then unscanned/offline
+    local statusOrder = { missing=1, wrong=2, ok=3, unscanned=4, offline=5, timeout=5 }
     table.sort(rowData, function(a, b)
-        local ao = statusOrder[a.record.status] or 5
-        local bo = statusOrder[b.record.status] or 5
+        local ao = statusOrder[a.record.status] or 4
+        local bo = statusOrder[b.record.status] or 4
         if ao ~= bo then return ao < bo end
         return (a.record.name or "") < (b.record.name or "")
     end)
@@ -426,7 +405,11 @@ function UI.Refresh()
     end
 
     -- Adjust content frame height
-    contentFrame:SetHeight(math.max(ROW_H * #visible, ROW_H))
+    contentFrame:SetHeight(ROW_H * math.max(1, math.min(#visible, MAX_ROWS)))
+
+    emptyText:SetShown(#visible == 0)
+    emptyText:SetText(#rowData == 0 and L["EMPTY_LIST"] or L["EMPTY_FILTER"])
+    UpdateModes()
 
     -- Update progress, button states, and footer counts
     local scanning    = RaidInspectorInspect.IsScanning()
@@ -469,23 +452,12 @@ function UI.Refresh()
     rescanFailedBtn:SetText(string.format("%s (%d)", L["RESCAN_FAILED"], failedCount))
 
     -- Footer counts: inspected · issues · out of range
-    if countsText then
-        countsText:SetText(string.format(L["FOOTER_COUNTS"],
-            RaidInspectorData.PlayerCount(),
-            RaidInspectorData.GetIssueCount(),
-            failedCount))
-    end
+    countsText:SetText(string.format(L["FOOTER_COUNTS"],
+        RaidInspectorData.PlayerCount(),
+        RaidInspectorData.GetIssueCount(),
+        failedCount))
 
-    -- Update selection highlight
-    for _, r in ipairs(rowFrames) do
-        if r.selTex then
-            if r.playerKey and r.playerKey == selectedKey then
-                r.selTex:Show()
-            else
-                r.selTex:Hide()
-            end
-        end
-    end
+    UpdateSelection()
 end
 
 -- ── Show / Hide / Toggle ──────────────────────────────────────────────────────

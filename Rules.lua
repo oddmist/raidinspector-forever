@@ -1,6 +1,6 @@
--- Rules.lua — Enchant slot requirements and gem socket detection
+-- Rules.lua — Enchant slot requirements and enchant name lookup
 -- IsEnchantRequired: is an enchant mandatory for this slot/class?
--- GetExpectedGemCount: how many gem sockets does this item have?
+-- ResolveEnchantName: what is an enchant called that BiS.lua does not know?
 
 RaidInspectorRules = {}
 local R = RaidInspectorRules
@@ -55,10 +55,7 @@ function R.IsEnchantRequired(slotId, slotData, class)
     return false
 end
 
--- ── Gem socket detection ──────────────────────────────────────────────────────
--- The item link alone cannot distinguish "no sockets" from "sockets but empty"
--- (both show gem1=0 gem2=0 etc.). We use a hidden scan tooltip to count socket
--- lines, which is the only reliable approach in TBC Classic.
+-- ── Hidden scan tooltip ───────────────────────────────────────────────────────
 
 local scanTooltip = nil
 
@@ -68,70 +65,10 @@ local function EnsureScanTooltip()
     scanTooltip:SetOwner(WorldFrame, "ANCHOR_NONE")
 end
 
--- Specific socket line patterns (English client).
--- Matches "Red Socket", "Blue Socket", "Yellow Socket", "Meta Socket",
--- "Prismatic Socket" — but NOT "Socket Bonus: ..." which also contains "Socket".
-local SOCKET_COLORS = {
-    ["Red Socket"]       = true,
-    ["Blue Socket"]      = true,
-    ["Yellow Socket"]    = true,
-    ["Meta Socket"]      = true,
-    ["Prismatic Socket"] = true,
-}
-
-function R.GetExpectedGemCount(itemLink)
-    if not itemLink then return 0 end
-
-    EnsureScanTooltip()
-    -- Re-own tooltip before each scan — ownership can be lost between calls
-    scanTooltip:SetOwner(WorldFrame, "ANCHOR_NONE")
-
-    local ok = pcall(function()
-        scanTooltip:ClearLines()
-        scanTooltip:SetHyperlink(itemLink)
-    end)
-
-    if not ok then
-        return R.CountGemsInLink(itemLink)
-    end
-
-    local count = 0
-    local numLines = scanTooltip:NumLines() or 0
-    for i = 1, numLines do
-        local leftText = _G["RaidInspectorScanTooltipTextLeft" .. i]
-        if leftText then
-            local txt = leftText:GetText()
-            if txt and SOCKET_COLORS[txt] then
-                count = count + 1
-            end
-        end
-    end
-
-    -- If tooltip returned nothing, fall back to counting gems in item link
-    if count == 0 then
-        return R.CountGemsInLink(itemLink)
-    end
-
-    return count
-end
-
--- Fallback: count non-zero gem values in item link (undercounts empty sockets)
-function R.CountGemsInLink(itemLink)
-    if not itemLink then return 0 end
-    local _, enchId, g1, g2, g3, g4 =
-        itemLink:match("|Hitem:(%d+):(%d*):(%d*):(%d*):(%d*):(%d*):")
-    if not g1 then return 0 end
-    local n = 0
-    for _, v in ipairs({ tonumber(g1), tonumber(g2), tonumber(g3), tonumber(g4) }) do
-        if v and v ~= 0 then n = n + 1 end
-    end
-    return n
-end
-
 -- ── Enchant name resolution (differential tooltip scan) ───────────────────────
--- There is no enchantId→name API in TBC Classic, but the client renders the
+-- There is no enchantId→name API, but the client renders the
 -- permanent enchant as a green line on the item tooltip. Green is also used for
--- intrinsic effects (Equip:/Use:/socket bonuses) and for built-in effects on
+-- intrinsic effects (Equip:/Use:) and for built-in effects on
 -- quest/drop items, so we cannot just grab "a green line". Instead we diff the
 -- item's tooltip WITH its enchant against the SAME item with the enchant zeroed:
 -- every line intrinsic to the item appears in both and cancels, leaving only the
@@ -162,9 +99,9 @@ local function ScanTooltipLines(link)
     return lines
 end
 
--- itemLink → same link with the enchant field (2nd field) set to 0, gems kept.
+-- itemLink → same link with the enchant field (2nd field) set to 0.
 local function ZeroEnchant(itemLink)
-    -- |Hitem:itemID:enchantID:gem1:... → |Hitem:itemID:0:gem1:...
+    -- |Hitem:itemID:enchantID:... → |Hitem:itemID:0:...
     local base = itemLink:gsub("(|Hitem:%d+):%d*:", "%1:0:", 1)
     return base
 end

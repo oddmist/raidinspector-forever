@@ -26,7 +26,6 @@ end
 local L = {}
 RaidInspectorL = L
 
-L["ADDON_NAME"]         = "Ter\195\164s Raid Inspector"
 L["SCAN"]               = "Scan"
 L["STOP"]               = "Stop"
 L["RESET"]              = "Reset"
@@ -35,13 +34,24 @@ L["RESCAN"]             = "Rescan"
 L["RESCAN_FAILED"]      = "Rescan Failed"
 L["CLOSE"]              = "Close"
 L["ISSUES_ONLY"]        = "Issues Only"
-L["SWEAT_MODE"]         = "Sweat Mode"
 
 -- Strictness mode picker
-L["MODE_LABEL"]         = "Mode:"
+L["MODE_LABEL"]         = "CHECK MODE"
 L["MODE_PRESENCE"]      = "Presence"
 L["MODE_RECOMMENDED"]   = "Recommended"
 L["MODE_SWEAT"]         = "Sweat"
+L["MODE_PRESENCE_TIP"]    = "Any enchant counts. Only missing enchants are flagged."
+L["MODE_RECOMMENDED_TIP"] = "Accepts every decent enchant for the player's spec."
+L["MODE_SWEAT_TIP"]       = "Only accepts the best enchants for the player's spec."
+
+-- Window captions
+L["BRAND_TOP"]          = "Ter\195\164s"
+L["BRAND_BOTTOM"]       = "Raid Inspector"
+L["GEAR_CHECK"]         = "GEAR CHECK"
+L["RAID_OVERVIEW"]      = "Raid Overview"
+L["TOOLS"]              = "TOOLS"
+L["EMPTY_LIST"]         = "Nobody inspected yet. Press Scan to check your group."
+L["EMPTY_FILTER"]       = "No gear issues found."
 
 -- Footer counts: inspected · issues · out of range
 L["FOOTER_COUNTS"]      = "%d inspected  ·  %d issues  ·  %d out of range"
@@ -61,30 +71,26 @@ L["COL_SLOT"]           = "Slot"
 L["COL_ITEM"]           = "Item"
 L["COL_ACTUAL"]         = "Actual"
 L["COL_RECOMMENDED"]    = "Recommended"
-L["COL_GEMS"]           = "Gems"
 
 -- Status labels
 L["STATUS_OK"]          = "OK"
 L["STATUS_MISSING"]     = "Missing"
 L["STATUS_WRONG"]       = "Wrong"
-L["STATUS_WARN"]        = "Warn"
 L["STATUS_UNSCANNED"]   = "—"
 L["STATUS_OFFLINE"]     = "Offline"
 L["STATUS_TIMEOUT"]     = "Timeout"
 
 -- Detail panel
-L["DETAIL_TITLE"]       = "%s — %s / %s (%d pts)"
-L["DETAIL_SPEC_UNKNOWN"]= "%s — %s / ??? (unscanned)"
+L["DETAIL_SPEC"]        = "%s / %s (%d pts)"
+L["DETAIL_SPEC_UNKNOWN"]= "%s / ???"
+L["ADD_REC_HINT"]       = "Right-click to add this to the recommended enchants."
 L["ENCHANT_MISSING"]    = "MISSING"
 L["ENCHANT_NONE_REQ"]   = "—"
 L["SCAN_FOR_REC"]       = "Scan first"
-L["GEMS_SUMMARY"]       = "Gems"
 
 -- Summary in main list
 L["MISSING_ENC"]        = "Missing enchants: %d"
-L["MISSING_GEMS"]       = "Missing gems: %d"
 L["WRONG_ENC"]          = "Bad enchants: %d"
-L["LOW_QUALITY_GEMS"]   = "Low quality gems: %d"
 L["OFFLINE"]            = "Offline"
 L["TIMEOUT"]            = "Out of range"
 
@@ -109,12 +115,9 @@ L["SLOT_17"]            = "Off Hand"
 L["SLOT_18"]            = "Ranged"
 L["SLOT_19"]            = "Tabard"
 
--- Gem detail
-L["NO_SOCKETS"]         = "No sockets found"
-
 -- Editor
-L["EDITOR"]              = "Editor"
 L["EDITOR_TITLE"]        = "Enchant Editor"
+L["EDITOR_HINT"]         = "Pick a class and a spec to see their enchants."
 L["SELECT_CLASS"]        = "Select Class"
 L["SELECT_SPEC"]         = "Select Spec"
 L["CONTEXT_ADD_REC"]     = "Add \"%s\" to recommended"
@@ -134,10 +137,7 @@ L["IMPORT_SUCCESS"]      = "Imported %d enchant overrides."
 L["IMPORT_FAILED"]       = "Import failed: invalid data."
 L["EXPORT_INSTRUCTIONS"] = "Copy the text below (Ctrl+A, Ctrl+C):"
 L["IMPORT_INSTRUCTIONS"] = "Paste import string below and click Import:"
-
--- Gem quality
-L["GEM_MISSING"]         = "Empty"
-L["GEM_LOW_QUALITY"]     = "Low quality gem"
+L["CLEAR"]               = "Clear"
 
 -- Broadcast
 L["WHISPER"]            = "Whisper"
@@ -152,7 +152,4 @@ L["WHISPER_PREFIX"]     = "[TRI]"
 L["ANNOUNCE_HEADER"]    = "[TRI] Gear check results:"
 L["ANNOUNCE_LINE"]      = "[TRI] %s: %s"
 L["MSG_MISSING_ENC"]    = "Missing enchants: %s"
-L["MSG_MISSING_GEMS"]   = "Missing gems: %s"
 L["MSG_WRONG_ENC"]      = "Wrong enchants: %s"
-L["MSG_LOW_GEMS"]       = "Low quality gems: %s"
-L["MSG_GEM_DETAIL"]     = "%s (%d/%d)"

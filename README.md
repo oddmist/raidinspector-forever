@@ -1,25 +1,24 @@
 # Teräs Raid Inspector
 
-A WoW Forever addon that inspects all raid and party members for missing or incorrect enchants and gems. Built for raid leaders and officers who want to ensure their group is properly prepared before pulling.
+A WoW Forever addon that inspects all raid and party members for missing or incorrect enchants. Built for raid leaders and officers who want to ensure their group is properly prepared before pulling.
 
 ![Interface: 16001](https://img.shields.io/badge/Interface-16001-blue) ![WoW Version: Forever](https://img.shields.io/badge/WoW-Forever-yellow)
 
 ## Features
 
-- **Full raid scanning** — Inspects all group members' gear, enchants, and gems via a throttled queue that avoids server disconnects
+- **Full raid scanning** — Inspects all group members' gear and enchants via a throttled queue that avoids server disconnects
 - **Decent enchant database** — A pool of good enough enchants for all 9 classes and 27 specs, covering arcanums, armor kits, necklace, weapon, shield and off-hand enchants, and hunter scopes
-- **Sweat Mode** — Toggle a stricter enchant validation mode that only accepts the best enchants (e.g., only a Mystic Rugged Kit or Minor Haste on most caster gloves, not a Mystic Thick Kit)
-- **Gem validation** — Detects empty sockets and low quality (green) gems
+- **Sweat Mode** — A stricter enchant validation mode that only accepts the best enchants (e.g., only a Mystic Rugged Kit or Minor Haste on most caster gloves, not a Mystic Thick Kit)
 - **Whisper and announce** — Send gear issues directly to individual players or post a summary to raid/party chat
 - **Enchant override editor** — Customize recommendations per class/spec/slot through an in-game editor
 - **Import/Export** — Share enchant override configurations with other officers via copy-paste strings
-- **Per-player detail panel** — Click any player to see a slot-by-slot breakdown with item tooltips, actual vs recommended enchants, and gem socket status
+- **Per-player detail panel** — Click any player to see a slot-by-slot breakdown with item tooltips, and actual vs recommended enchants
 - **Spec detection** — Automatically detects each player's active talent specialization, including dual spec support
 
 ## Installation
 
-1. Download or clone this repository
-2. Copy the `RaidInspector` folder into your WoW addons directory:
+1. Download the latest zip from [Releases](https://github.com/oddmist/raidinspector-forever/releases)
+2. Extract it so that the `RaidInspector` folder ends up in your WoW addons directory:
    ```
    World of Warcraft/_forever_/Interface/AddOns/RaidInspector/
    ```
@@ -49,18 +48,23 @@ The main window shows a scrollable list of all scanned players, sorted by issue 
 
 - **Red** — Missing enchants on required slots
 - **Orange** — Wrong enchants (not in the recommended list for their spec)
-- **Yellow** — Missing gems or low quality gems
-- **Green** — All enchants and gems look good
-- **Gray** — Unscanned, offline, or timed out
+- **Green** — All enchants look good
+- **Blue** — Out of range, can be retried with Rescan Failed
+- **Gray** — Unscanned or offline
+
+**Sidebar:**
+- **Check mode** — How strict to judge: Presence (any enchant counts), Recommended (any decent enchant) or Sweat (only the best)
+- **Enchant Editor** — Open the enchant override editor
+- **Import / Export** — Share overrides as copy-paste strings
 
 **Buttons:**
+- **Scan / Stop** — Start or stop scanning
+- **Target** — Inspect your current target
+- **Rescan Failed** — Retry only the players who were out of range
+- **Issues Only** — Filter the list to show only players with problems
 - **Whisper** — Send individual whisper messages to all players with issues
 - **Announce** — Post a summary to raid or party chat (shows confirmation dialog)
-- **Reset** — Clear all scan data and rescan
-- **Editor** — Open the enchant override editor
-- **Scan / Stop** — Start or stop scanning
-- **Sweat Mode** — Toggle strict BiS-only enchant validation
-- **Issues Only** — Filter the list to show only players with problems
+- **Reset** — Clear all scan data
 
 Click any player row to open their detail panel.
 
@@ -72,7 +76,6 @@ Shows a slot-by-slot breakdown for one player:
 - **Item** — Item name colored by quality (hover for tooltip)
 - **Actual** — The enchant currently on the item (green = good, red = missing, orange = wrong)
 - **Recommended** — What enchants are considered acceptable for their class/spec
-- **Gems** — Socket status with colored indicators
 
 Right-clicking a "wrong" enchant offers to add it to the recommended list as a custom override.
 
@@ -80,7 +83,7 @@ Right-clicking a "wrong" enchant offers to add it to the recommended list as a c
 
 Customize which enchants are considered acceptable:
 
-1. Open with `/ri editor` or the Editor button
+1. Open with `/ri editor` or from the sidebar
 2. Select a class and spec from the dropdowns
 3. Each row shows the default recommendation and any custom overrides
 4. Use **[+]** to add an enchant by its effect ID
@@ -126,11 +129,9 @@ An enchant is decent when it is one of the best options for the spec or the next
 
 2. **Enchant detection**: Parses the enchant effect ID from each item's link (`|Hitem:itemID:enchantID:...|h`). These are SpellItemEnchantment IDs, not spell IDs.
 
-3. **Gem detection**: Reads item tooltips via a hidden scanning tooltip to count socket lines. Checks gem quality to flag green-quality gems as low quality.
+3. **Spec detection**: Reads the inspected player's talent point distribution to determine their active specialization. Supports dual spec via `GetActiveSpecGroup`.
 
-4. **Spec detection**: Reads the inspected player's talent point distribution to determine their active specialization. Supports dual spec via `GetActiveSpecGroup`.
-
-5. **Evaluation**: Compares each player's actual enchants against the recommendation database for their class/spec. User overrides are merged with the built-in data.
+4. **Evaluation**: Compares each player's actual enchants against the recommendation database for their class/spec. User overrides are merged with the built-in data.
 
 ## SavedVariables
 
@@ -138,7 +139,13 @@ All data is stored in `RaidInspectorDB`:
 
 - **Player scan data** — Cached between sessions (cleared on reset)
 - **Enchant overrides** — Custom recommendations persist across sessions
-- **Sweat mode toggle** — Remembered between sessions
+- **Check mode** — Remembered between sessions
+
+## Development
+
+The icons in `Media/` are drawn by `python3 tools/make_media.py`.
+
+Pushing a `v*` tag builds the zip, creates the GitHub release and writes the version into the TOC on `master`.
 
 ## License
 

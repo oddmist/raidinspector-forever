@@ -7,17 +7,24 @@ local L   = RaidInspectorL
 local B   = RaidInspectorBiS
 local S   = RaidInspectorSpec
 
-local WINDOW_W  = 560
-local WINDOW_H  = 460
-local ROW_H     = 22
-local PADDING   = 10
+local C   = U.COLORS
+
+local WINDOW_W  = 680
+local PADDING   = 16
+local ROW_H     = U.ROW_H
+local TABLE_Y   = -(U.HEADER_H + 56)
+
+-- Column X positions (left edge within a row)
+local COL_SLOT     = 12
+local COL_DEFAULT  = 88
+local COL_OVERRIDE = 372
 
 -- Enchantable slots (slotId → display order)
 local ENCHANTABLE_SLOTS = { 1, 2, 5, 7, 8, 9, 10, 15, 16, 17, 18 }
+local WINDOW_H = -TABLE_Y + 22 + #ENCHANTABLE_SLOTS * ROW_H + PADDING
 
 local editorFrame   = nil
-local scrollFrame   = nil
-local contentFrame  = nil
+local hintText      = nil
 local rowFrames     = {}
 local classDropdown = nil
 local specDropdown  = nil
@@ -37,134 +44,86 @@ local CLASS_DISPLAY = {
 
 -- ── Row population ───────────────────────────────────────────────────────────
 
+local function SetCell(cell, name, emptyText)
+    cell.text:SetText(name or emptyText)
+    cell.text:SetTextColor(unpack(name and C.text or C.disabled))
+    cell.fullText = name
+end
+
 local function RebuildRows()
-    if not editorFrame or not selectedClass or not selectedSpec then return end
+    if not editorFrame then return end
 
-    -- Hide all rows first
-    for i = 1, #rowFrames do
-        rowFrames[i]:Hide()
-    end
+    local ready = selectedClass ~= nil and selectedSpec ~= nil
+    hintText:SetShown(not ready)
 
-    local rowIdx = 0
-    for _, slotId in ipairs(ENCHANTABLE_SLOTS) do
-        rowIdx = rowIdx + 1
-        local row = rowFrames[rowIdx]
-        if not row then break end
+    for i, slotId in ipairs(ENCHANTABLE_SLOTS) do
+        local row = rowFrames[i]
+        row:SetShown(ready)
+        if ready then
+            local specTbl  = B.ENCHANTS[selectedClass] and B.ENCHANTS[selectedClass][selectedSpec]
+            local default  = specTbl and specTbl[slotId]
+            local override = B.GetOverridesForSlot(selectedClass, selectedSpec, slotId)
+            local custom   = override and #override.ids > 0
 
-        row:Show()
-        row.slotId = slotId
-
-        -- Slot name
-        row.slotText:SetText(U.SlotName(slotId))
-
-        -- Hardcoded enchants
-        local classTbl = B.ENCHANTS[selectedClass]
-        local hardcoded = nil
-        if classTbl then
-            local specTbl = classTbl[selectedSpec]
-            if specTbl then hardcoded = specTbl[slotId] end
-        end
-
-        if hardcoded then
-            row.hardcodedText:SetText(hardcoded.name)
-            row.hardcodedText:SetTextColor(0.6, 0.6, 0.6)
-        else
-            row.hardcodedText:SetText("--")
-            row.hardcodedText:SetTextColor(0.4, 0.4, 0.4)
-        end
-
-        -- Override enchants
-        local override = B.GetOverridesForSlot(selectedClass, selectedSpec, slotId)
-        if override and override.name then
-            row.overrideText:SetText(override.name)
-            row.overrideText:SetTextColor(0.3, 1, 0.3)
-        else
-            row.overrideText:SetText(L["NO_OVERRIDES"])
-            row.overrideText:SetTextColor(0.4, 0.4, 0.4)
-        end
-
-        -- Show/hide remove button based on override existence
-        if override and #override.ids > 0 then
-            row.removeBtn:Show()
-        else
-            row.removeBtn:Hide()
+            SetCell(row.default, default and default.name, "--")
+            SetCell(row.override, custom and override.name or nil, L["NO_OVERRIDES"])
+            row.bar:SetVertexColor(unpack(custom and C.accent or C.line))
+            row.removeBtn:SetShown(custom and true or false)
         end
     end
-
-    -- Hide remaining rows
-    for i = rowIdx + 1, #rowFrames do
-        rowFrames[i]:Hide()
-    end
-
-    contentFrame:SetHeight(math.max(rowIdx * ROW_H, ROW_H))
 end
 
 -- ── Add enchant popup ────────────────────────────────────────────────────────
 
 local addFrame = nil
 
-local function ShowAddPopup(slotId)
-    if not addFrame then
-        addFrame = CreateFrame("Frame", "RIEditorAddFrame", UIParent, "BackdropTemplate")
-        addFrame:SetSize(260, 100)
-        addFrame:SetMovable(true)
-        addFrame:EnableMouse(true)
-        addFrame:RegisterForDrag("LeftButton")
-        addFrame:SetScript("OnDragStart", addFrame.StartMoving)
-        addFrame:SetScript("OnDragStop", addFrame.StopMovingOrSizing)
-        addFrame:SetClampedToScreen(true)
-        addFrame:SetFrameStrata("DIALOG")
-        U.SetBasicBackdrop(addFrame)
+local function AddEnchant()
+    local enchantId = tonumber(addFrame.editBox:GetText())
+    if not enchantId or enchantId <= 0 then return end
 
-        local title = addFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        title:SetPoint("TOPLEFT", addFrame, "TOPLEFT", PADDING, -PADDING)
-        title:SetText(L["ENCHANT_ID"])
-        addFrame.titleText = title
-
-        local editBox = CreateFrame("EditBox", nil, addFrame, "InputBoxTemplate")
-        editBox:SetSize(130, 20)
-        editBox:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 4, -4)
-        editBox:SetAutoFocus(false)
-        editBox:SetNumeric(true)
-        addFrame.editBox = editBox
-
-        local addBtn = CreateFrame("Button", nil, addFrame, "UIPanelButtonTemplate")
-        addBtn:SetSize(50, 22)
-        addBtn:SetPoint("LEFT", editBox, "RIGHT", 8, 0)
-        addBtn:SetText(L["ADD"])
-        addFrame.addBtn = addBtn
-
-        local closeBtn = CreateFrame("Button", nil, addFrame, "UIPanelCloseButton")
-        closeBtn:SetPoint("TOPRIGHT", addFrame, "TOPRIGHT", -2, -2)
-        closeBtn:SetScript("OnClick", function() addFrame:Hide() end)
+    local slotId = addFrame.slotId
+    local name   = B.GetEnchantName(enchantId) or ("Enchant #" .. enchantId)
+    if B.AddEnchantOverride(selectedClass, selectedSpec, slotId, enchantId, name) then
+        print("|cff00ccff[TRI]|r " .. string.format(L["OVERRIDE_ADDED"],
+            enchantId,
+            CLASS_DISPLAY[selectedClass] or selectedClass,
+            S.TAB_NAMES[selectedClass] and S.TAB_NAMES[selectedClass][selectedSpec] or "?",
+            U.SlotName(slotId)))
+    else
+        print("|cff00ccff[TRI]|r Enchant " .. name .. " is already recommended.")
     end
 
+    addFrame:Hide()
+    RebuildRows()
+end
+
+local function ShowAddPopup(slotId)
+    if not addFrame then
+        addFrame = U.CreateWindow({
+            name = "RIEditorAddFrame", width = 300, height = U.HEADER_H + 58,
+            strata = "DIALOG", title = L["ENCHANT_ID"],
+        })
+        addFrame:SetPoint("CENTER", UIParent, "CENTER", 0, 100)
+
+        local addBtn = U.CreateButton(addFrame, L["ADD"], 70, 26, true, AddEnchant)
+        addBtn:SetPoint("BOTTOMRIGHT", -PADDING, PADDING)
+
+        local editBox = CreateFrame("EditBox", nil, addFrame)
+        editBox:SetHeight(26)
+        editBox:SetPoint("BOTTOMLEFT", PADDING, PADDING)
+        editBox:SetPoint("RIGHT", addBtn, "LEFT", -8, 0)
+        U.StyleEditBox(editBox)
+        U.Fill(editBox, "BACKGROUND", C.sidebar):SetAllPoints()
+        U.Outline(editBox, C.line)
+        editBox:SetNumeric(true)
+        editBox:SetScript("OnEnterPressed", AddEnchant)
+        editBox:SetScript("OnEscapePressed", function() addFrame:Hide() end)
+        addFrame.editBox = editBox
+    end
+
+    addFrame.slotId = slotId
+    addFrame.kicker:SetText(U.SlotName(slotId):upper())
     addFrame.editBox:SetText("")
-    addFrame:SetPoint("CENTER", UIParent, "CENTER", 0, 100)
-
-    addFrame.addBtn:SetScript("OnClick", function()
-        local idStr = addFrame.editBox:GetText()
-        local enchantId = tonumber(idStr)
-        if not enchantId or enchantId <= 0 then return end
-
-        local name = B.GetEnchantName(enchantId) or ("Enchant #" .. enchantId)
-        local added = B.AddEnchantOverride(selectedClass, selectedSpec, slotId, enchantId, name)
-
-        local L = RaidInspectorL
-        if added then
-            print("|cff00ccff[TRI]|r " .. string.format(L["OVERRIDE_ADDED"],
-                enchantId,
-                CLASS_DISPLAY[selectedClass] or selectedClass,
-                S.TAB_NAMES[selectedClass] and S.TAB_NAMES[selectedClass][selectedSpec] or "?",
-                U.SlotName(slotId)))
-        else
-            print("|cff00ccff[TRI]|r Enchant " .. name .. " is already recommended.")
-        end
-
-        addFrame:Hide()
-        RebuildRows()
-    end)
-
     addFrame:Show()
     addFrame.editBox:SetFocus()
 end
@@ -184,187 +143,111 @@ end
 
 -- ── Build editor window ──────────────────────────────────────────────────────
 
-local function BuildEditorWindow()
-    editorFrame = CreateFrame("Frame", "RaidInspectorEditorFrame", UIParent, "BackdropTemplate")
-    editorFrame:SetSize(WINDOW_W, WINDOW_H)
-    editorFrame:SetPoint("CENTER", UIParent, "CENTER", 200, 0)
-    editorFrame:SetMovable(true)
-    editorFrame:EnableMouse(true)
-    editorFrame:RegisterForDrag("LeftButton")
-    editorFrame:SetScript("OnDragStart", editorFrame.StartMoving)
-    editorFrame:SetScript("OnDragStop", editorFrame.StopMovingOrSizing)
-    editorFrame:SetClampedToScreen(true)
-    editorFrame:Hide()
-    editorFrame:SetFrameStrata("HIGH")
-    U.SetBasicBackdrop(editorFrame)
-
-    -- Title
-    local title = editorFrame:CreateFontString(nil, "OVERLAY", "GameFontHighlightLarge")
-    title:SetPoint("TOPLEFT", editorFrame, "TOPLEFT", PADDING + 4, -PADDING)
-    title:SetText(L["EDITOR_TITLE"])
-
-    -- Close button
-    local closeBtn = CreateFrame("Button", nil, editorFrame, "UIPanelCloseButton")
-    closeBtn:SetPoint("TOPRIGHT", editorFrame, "TOPRIGHT", -2, -2)
-    closeBtn:SetScript("OnClick", function() editorFrame:Hide() end)
-
-    -- ── Row 2: Class + Spec dropdowns + Import/Export ────────────────────────
-    local row2Y = -32
-
-    -- Class dropdown
-    classDropdown = CreateFrame("Frame", "RIEditorClassDropdown", editorFrame, "UIDropDownMenuTemplate")
-    classDropdown:SetPoint("TOPLEFT", editorFrame, "TOPLEFT", PADDING - 16, row2Y)
-
-    UIDropDownMenu_SetWidth(classDropdown, 110)
-    UIDropDownMenu_SetText(classDropdown, L["SELECT_CLASS"])
-
-    UIDropDownMenu_Initialize(classDropdown, function(self, level)
-        for _, class in ipairs(CLASS_LIST) do
-            local info = UIDropDownMenu_CreateInfo()
-            info.text = CLASS_DISPLAY[class]
-            info.arg1 = class
-            info.func = function(_, arg1)
-                selectedClass = arg1
-                selectedSpec = nil
-                UIDropDownMenu_SetText(classDropdown, CLASS_DISPLAY[arg1])
-                UIDropDownMenu_SetText(specDropdown, L["SELECT_SPEC"])
-                -- Reinitialize spec dropdown
-                UIDropDownMenu_Initialize(specDropdown, specDropdown.initFunc)
+local function ClassItems()
+    local items = {}
+    for _, class in ipairs(CLASS_LIST) do
+        table.insert(items, {
+            text    = CLASS_DISPLAY[class],
+            checked = (selectedClass == class),
+            func    = function()
+                selectedClass = class
+                selectedSpec  = nil
+                classDropdown:SetText(CLASS_DISPLAY[class])
+                specDropdown:SetText(L["SELECT_SPEC"])
+                specDropdown:Enable()
                 RebuildRows()
-            end
-            info.checked = (selectedClass == class)
-            UIDropDownMenu_AddButton(info, level)
-        end
-    end)
+            end,
+        })
+    end
+    return items
+end
 
-    -- Spec dropdown
-    specDropdown = CreateFrame("Frame", "RIEditorSpecDropdown", editorFrame, "UIDropDownMenuTemplate")
-    specDropdown:SetPoint("LEFT", classDropdown, "RIGHT", -10, 0)
-
-    UIDropDownMenu_SetWidth(specDropdown, 120)
-    UIDropDownMenu_SetText(specDropdown, L["SELECT_SPEC"])
-
-    specDropdown.initFunc = function(self, level)
-        if not selectedClass or not S.TAB_NAMES[selectedClass] then return end
-        for tab = 1, 3 do
-            local specName = S.TAB_NAMES[selectedClass][tab]
-            if specName then
-                local info = UIDropDownMenu_CreateInfo()
-                info.text = specName
-                info.arg1 = tab
-                info.func = function(_, arg1)
-                    selectedSpec = arg1
-                    UIDropDownMenu_SetText(specDropdown, S.TAB_NAMES[selectedClass][arg1])
+local function SpecItems()
+    local items = {}
+    local names = selectedClass and S.TAB_NAMES[selectedClass] or {}
+    for tab = 1, 3 do
+        if names[tab] then
+            table.insert(items, {
+                text    = names[tab],
+                checked = (selectedSpec == tab),
+                func    = function()
+                    selectedSpec = tab
+                    specDropdown:SetText(names[tab])
                     RebuildRows()
-                end
-                info.checked = (selectedSpec == tab)
-                UIDropDownMenu_AddButton(info, level)
-            end
+                end,
+            })
         end
     end
+    return items
+end
 
-    UIDropDownMenu_Initialize(specDropdown, specDropdown.initFunc)
+local function BuildRow(slotId, i)
+    local row = CreateFrame("Frame", nil, editorFrame)
+    local y = TABLE_Y - 22 - (i - 1) * ROW_H
+    row:SetHeight(ROW_H - 2)
+    row:SetPoint("TOPLEFT", PADDING, y)
+    row:SetPoint("TOPRIGHT", -PADDING, y)
+    U.StyleRow(row, i)
 
-    -- Import/Export button (right side)
-    local ieBtn = CreateFrame("Button", nil, editorFrame, "UIPanelButtonTemplate")
-    ieBtn:SetSize(90, 22)
-    ieBtn:SetPoint("TOPRIGHT", editorFrame, "TOPRIGHT", -PADDING, row2Y)
-    ieBtn:SetText(L["IMPORT_EXPORT"])
-    ieBtn:SetScript("OnClick", function()
+    local slotText = U.Text(row, 13, C.muted)
+    slotText:SetPoint("LEFT", COL_SLOT, 0)
+    slotText:SetText(U.SlotName(slotId))
+
+    -- Hover shows the whole list when it does not fit
+    local function Cell(x, width)
+        local cell = CreateFrame("Frame", nil, row)
+        cell:SetPoint("LEFT", x, 0)
+        cell:SetSize(width, ROW_H - 2)
+        cell:EnableMouse(true)
+        cell.text = U.Text(cell, 13)
+        cell.text:SetPoint("LEFT")
+        cell.text:SetWidth(width)
+        U.Tooltip(cell, function(self) return self.fullText end)
+        return cell
+    end
+    row.default  = Cell(COL_DEFAULT,  COL_OVERRIDE - COL_DEFAULT - 12)
+    row.override = Cell(COL_OVERRIDE, WINDOW_W - 2 * PADDING - COL_OVERRIDE - 60)
+
+    row.removeBtn = U.CreateIconButton(row, "minus", 20, function() RemoveOverride(slotId) end)
+    row.removeBtn:SetPoint("RIGHT", -4, 0)
+    local addBtn = U.CreateIconButton(row, "plus", 20, function() ShowAddPopup(slotId) end)
+    addBtn:SetPoint("RIGHT", row.removeBtn, "LEFT", -4, 0)
+
+    row:Hide()
+    return row
+end
+
+local function BuildEditorWindow()
+    editorFrame = U.CreateWindow({
+        name = "RaidInspectorEditorFrame", width = WINDOW_W, height = WINDOW_H,
+        strata = "HIGH", kicker = L["TOOLS"], title = L["EDITOR_TITLE"],
+    })
+    editorFrame:SetPoint("CENTER", UIParent, "CENTER", 200, 0)
+
+    classDropdown = U.CreateDropdown(editorFrame, 150, L["SELECT_CLASS"], ClassItems)
+    classDropdown:SetPoint("TOPLEFT", PADDING, -(U.HEADER_H + 16))
+    specDropdown = U.CreateDropdown(editorFrame, 170, L["SELECT_SPEC"], SpecItems)
+    specDropdown:SetPoint("LEFT", classDropdown, "RIGHT", 8, 0)
+    specDropdown:Disable()
+
+    local ieBtn = U.CreateButton(editorFrame, L["IMPORT_EXPORT"], 120, 26, false, function()
         RaidInspectorUIImportExport.Toggle()
     end)
+    ieBtn:SetPoint("TOPRIGHT", -PADDING, -(U.HEADER_H + 16))
 
-    -- ── Column headers ───────────────────────────────────────────────────────
-    local headerY = -64
-    local COL_SLOT      = PADDING
-    local COL_HARDCODED = 80
-    local COL_OVERRIDE  = 280
-    local COL_BUTTONS   = 470
-
-    local headers = {
-        { text=L["COL_SLOT"],  x=COL_SLOT },
-        { text=L["HARDCODED"], x=COL_HARDCODED },
+    U.TableHeader(editorFrame, {
+        { text=L["COL_SLOT"],  x=COL_SLOT     },
+        { text=L["HARDCODED"], x=COL_DEFAULT  },
         { text=L["CUSTOM"],    x=COL_OVERRIDE },
-    }
-    for _, h in ipairs(headers) do
-        local fs = editorFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-        fs:SetPoint("TOPLEFT", editorFrame, "TOPLEFT", h.x, headerY)
-        fs:SetText(h.text)
-        fs:SetTextColor(0.85, 0.85, 0.65)
+    }, TABLE_Y, PADDING, PADDING)
+
+    for i, slotId in ipairs(ENCHANTABLE_SLOTS) do
+        rowFrames[i] = BuildRow(slotId, i)
     end
 
-    -- Divider
-    local div = editorFrame:CreateTexture(nil, "ARTWORK")
-    div:SetPoint("TOPLEFT",  editorFrame, "TOPLEFT",  PADDING, -78)
-    div:SetPoint("TOPRIGHT", editorFrame, "TOPRIGHT", -PADDING, -78)
-    div:SetHeight(1)
-    U.SetSolidColor(div, 0.4, 0.4, 0.5, 0.3)
-
-    -- ── Scroll frame ─────────────────────────────────────────────────────────
-    scrollFrame = CreateFrame("ScrollFrame", "RIEditorScrollFrame", editorFrame, "UIPanelScrollFrameTemplate")
-    scrollFrame:SetPoint("TOPLEFT",     editorFrame, "TOPLEFT",     PADDING,  -82)
-    scrollFrame:SetPoint("BOTTOMRIGHT", editorFrame, "BOTTOMRIGHT", -28,      PADDING)
-
-    contentFrame = CreateFrame("Frame", "RIEditorContentFrame", scrollFrame)
-    contentFrame:SetSize(WINDOW_W - 40, ROW_H * #ENCHANTABLE_SLOTS)
-    scrollFrame:SetScrollChild(contentFrame)
-
-    -- ── Pre-create row frames ────────────────────────────────────────────────
-    for i = 1, #ENCHANTABLE_SLOTS do
-        local row = CreateFrame("Frame", nil, contentFrame)
-        row:SetHeight(ROW_H)
-        row:SetPoint("TOPLEFT",  contentFrame, "TOPLEFT",  0,       -(i-1) * ROW_H)
-        row:SetPoint("TOPRIGHT", contentFrame, "TOPRIGHT", -PADDING, -(i-1) * ROW_H)
-
-        U.AddRowStripe(row, i)
-
-        -- Slot name
-        local slotText = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        slotText:SetPoint("LEFT", row, "LEFT", 0, 0)
-        slotText:SetWidth(70)
-        slotText:SetJustifyH("LEFT")
-        row.slotText = slotText
-
-        -- Hardcoded enchants
-        local hardcodedText = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        hardcodedText:SetPoint("LEFT", row, "LEFT", COL_HARDCODED - PADDING, 0)
-        hardcodedText:SetWidth(190)
-        hardcodedText:SetJustifyH("LEFT")
-        row.hardcodedText = hardcodedText
-
-        -- Override enchants
-        local overrideText = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-        overrideText:SetPoint("LEFT", row, "LEFT", COL_OVERRIDE - PADDING, 0)
-        overrideText:SetWidth(180)
-        overrideText:SetJustifyH("LEFT")
-        row.overrideText = overrideText
-
-        -- Add button [+]
-        local addBtn = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
-        addBtn:SetSize(22, 18)
-        addBtn:SetPoint("LEFT", row, "LEFT", COL_BUTTONS - PADDING, 0)
-        addBtn:SetText("+")
-        addBtn:SetScript("OnClick", function()
-            if selectedClass and selectedSpec then
-                ShowAddPopup(row.slotId)
-            end
-        end)
-
-        -- Remove button [-]
-        local removeBtn = CreateFrame("Button", nil, row, "UIPanelButtonTemplate")
-        removeBtn:SetSize(22, 18)
-        removeBtn:SetPoint("LEFT", addBtn, "RIGHT", 2, 0)
-        removeBtn:SetText("-")
-        removeBtn:SetScript("OnClick", function()
-            if selectedClass and selectedSpec then
-                RemoveOverride(row.slotId)
-            end
-        end)
-        row.removeBtn = removeBtn
-
-        row:Hide()
-        rowFrames[i] = row
-    end
+    hintText = U.Text(editorFrame, 14, C.muted, "CENTER")
+    hintText:SetPoint("CENTER", 0, -50)
+    hintText:SetText(L["EDITOR_HINT"])
 end
 
 -- ── Public API ───────────────────────────────────────────────────────────────

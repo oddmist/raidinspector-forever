@@ -49,6 +49,7 @@ jobs:
           cp *.lua staging/RaidInspector/
           cp *.toc staging/RaidInspector/
           cp README.md staging/RaidInspector/
+          cp -r Media staging/RaidInspector/
 
           cd staging
           zip -r "../RaidInspector-${{ steps.version.outputs.version }}.zip" RaidInspector/
