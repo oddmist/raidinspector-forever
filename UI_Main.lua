@@ -59,7 +59,7 @@ end
 -- ── Sidebar ───────────────────────────────────────────────────────────────────
 
 local function SidebarCaption(parent, text, y)
-    local fs = U.Text(parent, 11, C.accent)
+    local fs = U.Text(parent, 11, C.ember)
     fs:SetPoint("TOPLEFT", PADDING, y)
     fs:SetText(text)
     local rule = U.Fill(parent, "ARTWORK", C.line, 0.7)
@@ -75,9 +75,9 @@ local function SidebarEntry(parent, icon, text, y, onClick)
     b:SetPoint("TOPRIGHT", -1, y)
 
     U.Fill(b, "HIGHLIGHT", C.text, 0.05):SetAllPoints()
-    local glow = U.Fade(b, "BACKGROUND", C.accent, 0.30, 0)
+    local glow = U.Fade(b, "BACKGROUND", C.accent, 0.60, 0)
     glow:SetAllPoints()
-    local bar = U.Fill(b, "ARTWORK", C.accent)
+    local bar = U.Fill(b, "ARTWORK", C.ember)
     bar:SetPoint("TOPLEFT")
     bar:SetPoint("BOTTOMLEFT")
     bar:SetWidth(3)
@@ -91,7 +91,7 @@ local function SidebarEntry(parent, icon, text, y, onClick)
     function b:SetActive(active)
         glow:SetShown(active)
         bar:SetShown(active)
-        tex:SetVertexColor(unpack(active and C.accent or C.muted))
+        tex:SetVertexColor(unpack(active and C.ember or C.muted))
         label:SetTextColor(unpack(active and C.text or C.muted))
     end
     b:SetActive(false)
@@ -119,18 +119,18 @@ local function BuildSidebar()
     edge:SetPoint("BOTTOMRIGHT")
 
     -- Brand
-    local glow = U.Fade(side, "BORDER", C.accent, 0.16, 0)
+    local glow = U.Fade(side, "BORDER", C.accent, 0.30, 0)
     glow:SetPoint("TOPLEFT")
     glow:SetPoint("TOPRIGHT")
     glow:SetHeight(U.HEADER_H - 2)
     U.Rule(side, -(U.HEADER_H - 2))
 
-    local logo = U.Icon(side, "logo", 34, C.accent)
+    local logo = U.Icon(side, "logo", 34, C.ember)
     logo:SetPoint("TOPLEFT", PADDING - 2, -13)
     local brandTop = U.Text(side, 17, C.text)
     brandTop:SetPoint("TOPLEFT", logo, "TOPRIGHT", 10, 1)
     brandTop:SetText(L["BRAND_TOP"])
-    local brandBottom = U.Text(side, 14, C.accent)
+    local brandBottom = U.Text(side, 14, C.ember)
     brandBottom:SetPoint("TOPLEFT", brandTop, "BOTTOMLEFT", 0, -2)
     brandBottom:SetText(L["BRAND_BOTTOM"])
 
@@ -183,7 +183,7 @@ local function BuildRow(i)
     U.Fill(row, "HIGHLIGHT", C.text, 0.05):SetAllPoints()
 
     -- Selection highlight (persistent, not just hover)
-    row.selTex = U.Fade(row, "BORDER", C.accent, 0.28, 0.03)
+    row.selTex = U.Fade(row, "BORDER", C.accent, 0.50, 0.08)
     row.selTex:SetAllPoints()
     row.selTex:Hide()
 
@@ -227,7 +227,7 @@ local function BuildMainWindow()
     -- Layout: [Rescan Failed (N)] [Target] [Scan/Stop]  ✕
     scanBtn = U.CreateButton(mainFrame, L["SCAN"], 84, 26, true, function()
         if not IsInGroup() then
-            print("|cff00ccff[TRI]|r " .. L["NOT_IN_GROUP"])
+            print("|cfff28c38[TRI]|r " .. L["NOT_IN_GROUP"])
             return
         end
         RaidInspectorInspect.StartScan()

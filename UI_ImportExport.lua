@@ -132,13 +132,13 @@ local function DoImport(editBox)
 
     local decoded = Base64Decode(raw)
     if not decoded or decoded == "" then
-        print("|cff00ccff[TRI]|r " .. L["IMPORT_FAILED"])
+        print("|cfff28c38[TRI]|r " .. L["IMPORT_FAILED"])
         return
     end
 
     local imported = SafeDeserialize(decoded)
     if not imported then
-        print("|cff00ccff[TRI]|r " .. L["IMPORT_FAILED"])
+        print("|cfff28c38[TRI]|r " .. L["IMPORT_FAILED"])
         return
     end
 
@@ -173,7 +173,7 @@ local function DoImport(editBox)
         end
     end
 
-    print("|cff00ccff[TRI]|r " .. string.format(L["IMPORT_SUCCESS"], count))
+    print("|cfff28c38[TRI]|r " .. string.format(L["IMPORT_SUCCESS"], count))
     if count > 0 then
         RaidInspectorData.ReEvaluateAll()
         RaidInspector.Fire("SCAN_UPDATED")

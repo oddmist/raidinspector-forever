@@ -29,7 +29,7 @@ local rowFrames     = {}
 local classDropdown = nil
 local specDropdown  = nil
 local selectedClass = nil
-local selectedSpec  = nil   -- specTab (1, 2, or 3)
+local selectedSpec  = nil   -- index into Spec.TAB_NAMES
 
 -- Ordered class list for dropdown
 local CLASS_LIST = {
@@ -67,7 +67,7 @@ local function RebuildRows()
 
             SetCell(row.default, default and default.name, "--")
             SetCell(row.override, custom and override.name or nil, L["NO_OVERRIDES"])
-            row.bar:SetVertexColor(unpack(custom and C.accent or C.line))
+            row.bar:SetVertexColor(unpack(custom and C.ember or C.line))
             row.removeBtn:SetShown(custom and true or false)
         end
     end
@@ -84,13 +84,13 @@ local function AddEnchant()
     local slotId = addFrame.slotId
     local name   = B.GetEnchantName(enchantId) or ("Enchant #" .. enchantId)
     if B.AddEnchantOverride(selectedClass, selectedSpec, slotId, enchantId, name) then
-        print("|cff00ccff[TRI]|r " .. string.format(L["OVERRIDE_ADDED"],
+        print("|cfff28c38[TRI]|r " .. string.format(L["OVERRIDE_ADDED"],
             enchantId,
             CLASS_DISPLAY[selectedClass] or selectedClass,
             S.TAB_NAMES[selectedClass] and S.TAB_NAMES[selectedClass][selectedSpec] or "?",
             U.SlotName(slotId)))
     else
-        print("|cff00ccff[TRI]|r Enchant " .. name .. " is already recommended.")
+        print("|cfff28c38[TRI]|r Enchant " .. name .. " is already recommended.")
     end
 
     addFrame:Hide()
@@ -165,18 +165,16 @@ end
 local function SpecItems()
     local items = {}
     local names = selectedClass and S.TAB_NAMES[selectedClass] or {}
-    for tab = 1, 3 do
-        if names[tab] then
-            table.insert(items, {
-                text    = names[tab],
-                checked = (selectedSpec == tab),
-                func    = function()
-                    selectedSpec = tab
-                    specDropdown:SetText(names[tab])
-                    RebuildRows()
-                end,
-            })
-        end
+    for tab, name in ipairs(names) do
+        table.insert(items, {
+            text    = name,
+            checked = (selectedSpec == tab),
+            func    = function()
+                selectedSpec = tab
+                specDropdown:SetText(name)
+                RebuildRows()
+            end,
+        })
     end
     return items
 end

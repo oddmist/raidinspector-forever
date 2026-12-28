@@ -220,11 +220,11 @@ end
 
 function I.InspectTarget()
     if not UnitExists("target") then
-        print("|cff00ccff[TRI]|r No target selected.")
+        print("|cfff28c38[TRI]|r No target selected.")
         return
     end
     if not UnitIsPlayer("target") then
-        print("|cff00ccff[TRI]|r Target is not a player.")
+        print("|cfff28c38[TRI]|r Target is not a player.")
         return
     end
     if UnitIsUnit("target", "player") then
@@ -235,7 +235,7 @@ function I.InspectTarget()
         return
     end
     if not CheckInteractDistance("target", 1) then
-        print("|cff00ccff[TRI]|r Target is too far away to inspect.")
+        print("|cfff28c38[TRI]|r Target is too far away to inspect.")
         return
     end
 
@@ -255,7 +255,7 @@ function I.InspectTarget()
             end
             isScanning = false
             RaidInspector.Fire("SCAN_UPDATED")
-            print("|cff00ccff[TRI]|r Inspect timed out.")
+            print("|cfff28c38[TRI]|r Inspect timed out.")
         end
     end)
 
@@ -267,7 +267,7 @@ end
 
 function I.InspectByName(playerName)
     if not playerName then
-        print("|cff00ccff[TRI]|r No player specified.")
+        print("|cfff28c38[TRI]|r No player specified.")
         return
     end
 
@@ -275,7 +275,7 @@ function I.InspectByName(playerName)
     if playerName == UnitName("player") then
         RaidInspectorData.HarvestSelf()
         RaidInspector.Fire("SCAN_UPDATED")
-        print("|cff00ccff[TRI]|r Rescanned self.")
+        print("|cfff28c38[TRI]|r Rescanned self.")
         return
     end
 
@@ -302,14 +302,14 @@ function I.InspectByName(playerName)
     end
 
     if not unit then
-        print("|cff00ccff[TRI]|r " .. playerName .. " not found in group.")
+        print("|cfff28c38[TRI]|r " .. playerName .. " not found in group.")
         return
     end
 
     if not UnitIsConnected(unit) then
         RaidInspectorData.StoreOffline(playerName, nil)
         RaidInspector.Fire("SCAN_UPDATED")
-        print("|cff00ccff[TRI]|r " .. playerName .. " is offline.")
+        print("|cfff28c38[TRI]|r " .. playerName .. " is offline.")
         return
     end
 
@@ -325,7 +325,7 @@ function I.InspectByName(playerName)
             RaidInspectorData.StoreTimeout(playerName, nil)
             isScanning = false
             RaidInspector.Fire("SCAN_UPDATED")
-            print("|cff00ccff[TRI]|r Rescan of " .. playerName .. " timed out.")
+            print("|cfff28c38[TRI]|r Rescan of " .. playerName .. " timed out.")
         end
     end)
 

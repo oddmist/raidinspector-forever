@@ -44,10 +44,10 @@ local function ShowEnchantMenu(cell)
         { text = string.format(L["CONTEXT_ADD_REC"], enchName),
           func = function()
               if RaidInspectorBiS.AddEnchantOverride(cls, sp.tab, slotId, enchantId, enchName) then
-                  print("|cff00ccff[TRI]|r " .. string.format(L["OVERRIDE_ADDED"],
+                  print("|cfff28c38[TRI]|r " .. string.format(L["OVERRIDE_ADDED"],
                       enchName, cls, sp.name, U.SlotName(slotId)))
               else
-                  print("|cff00ccff[TRI]|r " .. enchName .. " is already recommended.")
+                  print("|cfff28c38[TRI]|r " .. enchName .. " is already recommended.")
               end
           end },
     })

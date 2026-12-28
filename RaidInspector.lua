@@ -44,7 +44,7 @@ function RI.OnLoad()
     SLASH_RAIDINSPECTOR1 = "/ri"
     SlashCmdList["RAIDINSPECTOR"] = RI.SlashHandler
 
-    print("|cff00ccff[TRI]|r loaded. Type /ri to open.")
+    print("|cfff28c38[TRI]|r loaded. Type /ri to open.")
 end
 
 function RI.OnEnteringWorld()
@@ -67,7 +67,7 @@ function RI.SlashHandler(msg)
 
     elseif msg == "scan" then
         if not IsInGroup() then
-            print("|cff00ccff[TRI]|r " .. L["NOT_IN_GROUP"])
+            print("|cfff28c38[TRI]|r " .. L["NOT_IN_GROUP"])
             return
         end
         RaidInspectorUI.ShowMain()
@@ -75,13 +75,13 @@ function RI.SlashHandler(msg)
 
     elseif msg == "stop" then
         RaidInspectorInspect.StopScan()
-        print("|cff00ccff[TRI]|r " .. L["SCAN_STOPPED"])
+        print("|cfff28c38[TRI]|r " .. L["SCAN_STOPPED"])
 
     elseif msg == "reset" then
         RaidInspectorInspect.StopScan()
         RaidInspectorData.ClearAll()
         RI.Fire("DATA_CLEARED")
-        print("|cff00ccff[TRI]|r " .. L["DATA_CLEARED"])
+        print("|cfff28c38[TRI]|r " .. L["DATA_CLEARED"])
 
     elseif msg:sub(1,5) == "show " then
         local name = msg:sub(6)
@@ -111,9 +111,9 @@ function RI.SlashHandler(msg)
 
     elseif msg == "debugspec" then
         RaidInspectorSpec.debugMode = not RaidInspectorSpec.debugMode
-        print("|cff00ccff[TRI]|r Spec debug: " .. (RaidInspectorSpec.debugMode and "ON" or "OFF"))
+        print("|cfff28c38[TRI]|r Spec debug: " .. (RaidInspectorSpec.debugMode and "ON" or "OFF"))
 
     else
-        print("|cff00ccff[TRI]|r commands: /ri · /ri scan · /ri stop · /ri reset · /ri show <name> · /ri target · /ri whisper [name] · /ri announce · /ri editor")
+        print("|cfff28c38[TRI]|r commands: /ri · /ri scan · /ri stop · /ri reset · /ri show <name> · /ri target · /ri whisper [name] · /ri announce · /ri editor")
     end
 end

@@ -7,13 +7,13 @@ A WoW Forever addon that inspects all raid and party members for missing or inco
 ## Features
 
 - **Full raid scanning** — Inspects all group members' gear and enchants via a throttled queue that avoids server disconnects
-- **Decent enchant database** — A pool of good enough enchants for all 9 classes and 27 specs, covering arcanums, armor kits, necklace, weapon, shield and off-hand enchants, and hunter scopes
+- **Decent enchant database** — A pool of good enough enchants for all 9 classes and 29 specs, covering arcanums, armor kits, necklace, weapon, shield and off-hand enchants, and hunter scopes
 - **Sweat Mode** — A stricter enchant validation mode that only accepts the best enchants (e.g., only a Mystic Rugged Kit or Minor Haste on most caster gloves, not a Mystic Thick Kit)
 - **Whisper and announce** — Send gear issues directly to individual players or post a summary to raid/party chat
 - **Enchant override editor** — Customize recommendations per class/spec/slot through an in-game editor
 - **Import/Export** — Share enchant override configurations with other officers via copy-paste strings
 - **Per-player detail panel** — Click any player to see a slot-by-slot breakdown with item tooltips, and actual vs recommended enchants
-- **Spec detection** — Automatically detects each player's active talent specialization, including dual spec support
+- **Spec detection** — Automatically detects each player's spec from their talent trees, telling Feral cats from bears and Shockadins from Retribution
 
 ## Installation
 
@@ -108,20 +108,20 @@ The addon ships with recommendations for every class and spec combination in WoW
 | Class | Specs |
 |-------|-------|
 | Warrior | Arms, Fury, Protection |
-| Paladin | Holy, Protection, Retribution |
+| Paladin | Holy, Protection, Retribution, Shockadin |
 | Hunter | Beast Mastery, Marksmanship, Survival |
 | Rogue | Assassination, Combat, Subtlety |
 | Priest | Discipline, Holy, Shadow |
 | Shaman | Elemental, Enhancement, Restoration |
 | Mage | Arcane, Fire, Frost |
 | Warlock | Affliction, Demonology, Destruction |
-| Druid | Balance, Feral Combat, Restoration |
+| Druid | Balance, Feral (Cat), Feral (Bear), Restoration |
 
 Enchant slots covered: Head, Neck, Chest, Legs, Feet, Wrists, Hands, Back, Main Hand, Off Hand (weapons, shields and held off-hands), and Ranged (hunter scopes).
 
 Shoulders are not checked. Until Zul'Gurub opens, only the Argent Dawn resistance mantles exist for them.
 
-An enchant is decent when it is one of the best options for the spec or the next rank down. Cats and bears share the Feral pool, and Shockadins share the Retribution pool. Enchants from raids that are not open yet are accepted but never recommended.
+An enchant is decent when it is one of the best options for the spec or the next rank down. Enchants from raids that are not open yet are accepted but never recommended.
 
 ## How It Works
 
@@ -129,7 +129,7 @@ An enchant is decent when it is one of the best options for the spec or the next
 
 2. **Enchant detection**: Parses the enchant effect ID from each item's link (`|Hitem:itemID:enchantID:...|h`). These are SpellItemEnchantment IDs, not spell IDs.
 
-3. **Spec detection**: Reads the inspected player's talent point distribution to determine their active specialization. Supports dual spec via `GetActiveSpecGroup`.
+3. **Spec detection**: Reads the points spent in each talent tree through `C_Traits`, for yourself and for each inspected player. A druid with most points in Feral Combat is a cat with 3/3 Shredding Attacks and a bear without. A paladin with Holy Shock and most points in Retribution is a Shockadin.
 
 4. **Evaluation**: Compares each player's actual enchants against the recommendation database for their class/spec. User overrides are merged with the built-in data.
 

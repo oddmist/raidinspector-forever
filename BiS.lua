@@ -179,7 +179,7 @@ end
 
 -- ── Decent Enchant Database ───────────────────────────────────────────────────
 -- Structure: B.ENCHANTS[class][specTab][slotId] = { ids={...}, name="..." }
--- specTab: 1/2/3 matching Spec.TAB_NAMES order
+-- specTab: number matching Spec.TAB_NAMES order
 -- ids: list of acceptable enchant effect IDs (any match = passes)
 --
 -- What counts as decent: the best options for the spec plus the next rank down,
@@ -264,7 +264,7 @@ B.ENCHANTS["WARRIOR"] = {
 }
 
 -- ── PALADIN ───────────────────────────────────────────────────────────────────
--- Tab 1=Holy, Tab 2=Protection, Tab 3=Retribution
+-- Tab 1=Holy, Tab 2=Protection, Tab 3=Retribution, Tab 4=Shockadin
 B.ENCHANTS["PALADIN"] = {
     [1] = Extend(healer, {
         [1]  = Also(healer[1], ENC.ZG_PALADIN),
@@ -281,17 +281,26 @@ B.ENCHANTS["PALADIN"] = {
         [10] = { ids={ENC.HOLY_POWER, ENC.KIT_WILD_LEATHER, ENC.KIT_RUGGED, ENC.AGI_10, ENC.STR_15, ENC.HASTE_1, ENC.KIT_RUGGED_MYSTIC, ENC.STR_10, ENC.AGI_7, ENC.KIT_THICK, ENC.THREAT, ENC.AGI_15, ENC.KIT_CORE}, name="Holy Power / Wild Leather Kit / Rugged or Mystic Rugged Kit / +10 Agility / +15 or +10 Strength / Minor Haste / +7 Agility / Thick Kit" },
         [16] = { ids={ENC.CRUSADER, ENC.AGI_15, ENC.SP_30, ENC.FIERY, ENC.STR_15, ENC.REVELATION, ENC.RECOVERY}, name="Crusader / +15 Agility / +30 Spell Power / Fiery / +15 Strength / Revelation / Recovery" },
     }),
-    [3] = Extend(melee, { -- Retribution: scales with spell power, and Shockadins land in this tab
-        [1]  = { ids={ENC.ARCANUM_RAPIDITY, ENC.VORACITY_STR, ENC.VORACITY_AGI, ENC.ARCANUM_FOCUS, ENC.VORACITY_INT}, name="Arcanum of Rapidity / Voracity (Str, Agi) / Shockadin: Focus, Voracity (Int)" },
+    [3] = Extend(melee, { -- Retribution: scales with spell power as well
         [2]  = { ids={ENC.STR_5, ENC.SP_6, ENC.AGI_5}, name="+5 Strength / +6 Spell Power / +5 Agility" },
-        [5]  = { ids={ENC.STATS_4, ENC.STATS_3, ENC.INT_10, ENC.INT_8, ENC.KIT_RUGGED_FORCEFUL, ENC.KIT_RUGGED_MYSTIC, ENC.KIT_THICK_FORCEFUL, ENC.KIT_THICK_MYSTIC}, name="+4 Stats / +3 Stats / +10 or +8 Intellect / Forceful or Mystic Kit (Rugged, Thick)" },
-        [7]  = { ids={ENC.ARCANUM_RAPIDITY, ENC.VORACITY_STR, ENC.VORACITY_AGI, ENC.ARCANUM_FOCUS, ENC.VORACITY_INT, ENC.KIT_RUGGED_FORCEFUL, ENC.KIT_RUGGED_MYSTIC, ENC.KIT_THICK_FORCEFUL, ENC.KIT_THICK_MYSTIC}, name="Arcanum of Rapidity / Voracity (Str, Agi) / Forceful or Mystic Kit (Rugged, Thick) / Shockadin: Focus, Voracity (Int)" },
-        [8]  = { ids={ENC.SPEED, ENC.AGI_7, ENC.KIT_RUGGED_MYSTIC, ENC.KIT_RUGGED_FORCEFUL, ENC.KIT_THICK_MYSTIC, ENC.KIT_THICK_FORCEFUL, ENC.AGI_5, ENC.MINOR_SPEED}, name="Speed / +7 Agility / Forceful or Mystic Kit (Rugged, Thick) / +5 Agility / Minor Speed" },
+        [8]  = Also(melee[8], ENC.KIT_RUGGED_MYSTIC),
         [9]  = { ids={ENC.SP_16, ENC.STR_9, ENC.STR_7, ENC.AGI_9}, name="+16 Spell Power / +9 or +7 Strength / +9 Agility" },
         [10] = { ids={ENC.HOLY_POWER, ENC.STR_15, ENC.HASTE_1, ENC.STR_10, ENC.AGI_10, ENC.AGI_15}, name="Holy Power / +15 Strength / Minor Haste / +10 Strength / +10 Agility" },
-        [16] = { ids={ENC.CRUSADER, ENC.SPELLBLASTING_2H, ENC.COUNTERWEIGHT_2H, ENC.FIERY, ENC.SP_55_2H, ENC.STR_25_2H, ENC.AGI_25_2H, ENC.SP_30, ENC.STR_15, ENC.AGI_15, ENC.INT_22, ENC.IMPACT_9_2H, ENC.STRIKING_5}, name="Crusader / Spellblasting (2H) / Counterweight (2H) / Fiery / +30 or +55 Spell Power / +15 or +25 Str or Agi / +22 Intellect / Superior Striking or Impact" },
+        [16] = { ids={ENC.CRUSADER, ENC.SPELLBLASTING_2H, ENC.COUNTERWEIGHT_2H, ENC.FIERY, ENC.SP_55_2H, ENC.STR_25_2H, ENC.AGI_25_2H, ENC.SP_30, ENC.STR_15, ENC.AGI_15, ENC.IMPACT_9_2H, ENC.STRIKING_5}, name="Crusader / Spellblasting (2H) / Counterweight (2H) / Fiery / +30 or +55 Spell Power / +15 or +25 Str or Agi / Superior Striking or Impact" },
         [17] = spellShield,
     }),
+    [4] = { -- Shockadin: spell power first, but still swings a weapon
+        [1]  = { ids={ENC.ARCANUM_FOCUS, ENC.ARCANUM_RAPIDITY, ENC.VORACITY_INT}, name="Arcanum of Focus / Arcanum of Rapidity / Voracity (Int)" },
+        [2]  = { ids={ENC.SP_6, ENC.STR_5}, name="+6 Spell Power / +5 Strength" },
+        [5]  = { ids={ENC.INT_10, ENC.STATS_4, ENC.KIT_RUGGED_MYSTIC, ENC.INT_8, ENC.STATS_3, ENC.KIT_THICK_MYSTIC}, name="+10 Intellect / +4 Stats / Mystic Rugged Kit / +8 Intellect / +3 Stats / Mystic Thick Kit" },
+        [7]  = { ids={ENC.ARCANUM_FOCUS, ENC.KIT_RUGGED_MYSTIC, ENC.ARCANUM_RAPIDITY, ENC.KIT_THICK_MYSTIC, ENC.VORACITY_INT}, name="Arcanum of Focus / Mystic Rugged Kit / Arcanum of Rapidity / Mystic Thick Kit / Voracity (Int)" },
+        [8]  = { ids={ENC.KIT_RUGGED_MYSTIC, ENC.SPEED, ENC.KIT_THICK_MYSTIC, ENC.MINOR_SPEED, ENC.AGI_7}, name="Mystic Rugged Kit / Speed / Mystic Thick Kit / Minor Speed / +7 Agility" },
+        [9]  = { ids={ENC.SP_16, ENC.INT_9, ENC.STR_9}, name="+16 Spell Power / +9 Intellect / +9 Strength" },
+        [10] = { ids={ENC.HOLY_POWER, ENC.HASTE_1, ENC.KIT_RUGGED_MYSTIC, ENC.KIT_THICK_MYSTIC}, name="Holy Power / Minor Haste / Mystic Rugged or Thick Kit" },
+        [15] = Also(melee[15], ENC.ARMOR_70, ENC.ALL_RES_5),
+        [16] = { ids={ENC.SPELLBLASTING_2H, ENC.COUNTERWEIGHT_2H, ENC.SP_30, ENC.CRUSADER, ENC.SP_55_2H, ENC.REVELATION, ENC.INT_22, ENC.FIERY}, name="Spellblasting (2H) / Counterweight (2H) / +30 Spell Power / Crusader / +55 Spell Power (2H) / Revelation / +22 Intellect / Fiery" },
+        [17] = spellShield,
+    },
 }
 
 -- ── HUNTER ────────────────────────────────────────────────────────────────────
@@ -394,26 +403,37 @@ local warlockEnchants = Extend(caster, {
 B.ENCHANTS["WARLOCK"] = { [1]=warlockEnchants, [2]=warlockEnchants, [3]=warlockEnchants }
 
 -- ── DRUID ─────────────────────────────────────────────────────────────────────
--- Tab 1=Balance, Tab 2=Feral Combat, Tab 3=Restoration
+-- Tab 1=Balance, Tab 2=Feral (Cat), Tab 3=Restoration, Tab 4=Feral (Bear)
 B.ENCHANTS["DRUID"] = {
     [1] = Extend(caster, { -- Balance
         [10] = { ids={ENC.ARCANE_POWER, ENC.HASTE_1, ENC.NATURAL_POWER, ENC.KIT_RUGGED_MYSTIC, ENC.KIT_THICK_MYSTIC}, name="Arcane Power / Minor Haste / Natural Power / Mystic Rugged or Thick Kit" },
     }),
-    [2] = { -- Feral Combat: cats and bears share this tab
-        [1]  = { ids={ENC.VORACITY_AGI, ENC.VORACITY_STR, ENC.ARCANUM_RAPIDITY, ENC.VORACITY_STA, ENC.CONSTITUTION, ENC.ARCANUM_PROTECTION, ENC.TENACITY, ENC.RESILIENCE}, name="Voracity (Agi, Str) / Arcanum of Rapidity / Bear: Voracity (Sta), Constitution, Protection, Tenacity, Resilience" },
-        [2]  = { ids={ENC.AGI_5, ENC.STR_5, ENC.DEF_5}, name="+5 Agility / +5 Strength / Bear: +5 Defense" },
-        [5]  = { ids={ENC.STATS_4, ENC.STATS_3, ENC.KIT_RUGGED_FORCEFUL, ENC.KIT_THICK_FORCEFUL, ENC.KIT_WILD_LEATHER, ENC.KIT_RUGGED, ENC.STA_10, ENC.STA_8, ENC.KIT_THICK, ENC.KIT_CORE}, name="+4 Stats / +3 Stats / Forceful Rugged or Thick Kit / Bear: Wild Leather, Rugged or Thick Kit, +10 or +8 Stamina" },
-        [7]  = { ids={ENC.VORACITY_AGI, ENC.VORACITY_STR, ENC.ARCANUM_RAPIDITY, ENC.KIT_RUGGED_FORCEFUL, ENC.KIT_THICK_FORCEFUL, ENC.KIT_WILD_LEATHER, ENC.KIT_RUGGED, ENC.KIT_THICK, ENC.VORACITY_STA, ENC.CONSTITUTION, ENC.ARCANUM_PROTECTION, ENC.TENACITY, ENC.RESILIENCE, ENC.KIT_CORE}, name="Voracity (Agi, Str) / Arcanum of Rapidity / Forceful Rugged or Thick Kit / Bear: Wild Leather, Rugged or Thick Kit, Voracity (Sta), Constitution, Protection, Tenacity, Resilience" },
-        [8]  = { ids={ENC.AGI_7, ENC.SPEED, ENC.KIT_RUGGED_FORCEFUL, ENC.KIT_THICK_FORCEFUL, ENC.AGI_5, ENC.MINOR_SPEED, ENC.KIT_WILD_LEATHER, ENC.KIT_RUGGED, ENC.STA_7, ENC.KIT_THICK, ENC.KIT_CORE}, name="+7 Agility / Speed / Forceful Rugged or Thick Kit / +5 Agility / Minor Speed / Bear: Wild Leather, Rugged or Thick Kit, +7 Stamina" },
-        [9]  = { ids={ENC.AGI_9, ENC.STR_9, ENC.AGI_7, ENC.STR_7, ENC.DEF_9, ENC.STA_9, ENC.DEF_7, ENC.STA_7}, name="+9 or +7 Agility / +9 or +7 Strength / Bear: +9 or +7 Defense, +9 or +7 Stamina" },
-        [10] = { ids={ENC.STR_15, ENC.AGI_10, ENC.STR_10, ENC.HASTE_1, ENC.AGI_7, ENC.KIT_WILD_LEATHER, ENC.KIT_RUGGED_FORCEFUL, ENC.KIT_RUGGED, ENC.KIT_THICK, ENC.THREAT, ENC.AGI_15, ENC.KIT_CORE}, name="+15 or +10 Strength / +10 Agility / Minor Haste / +7 Agility / Bear: Wild Leather, Forceful Rugged, Rugged or Thick Kit" },
-        [15] = { ids={ENC.AGI_5_CLOAK, ENC.AGI_3_LESSER, ENC.AGI_3_MINOR, ENC.ARMOR_70, ENC.ARMOR_60, ENC.ALL_RES_5, ENC.FIRE_RES_15, ENC.FIRE_RES_12, ENC.NATURE_RES_15, ENC.DODGE, ENC.SUBTLETY}, name="+5 or +3 Agility / Bear: +70 or +60 Armor, +5 All Resistances, Fire or Nature Resistance" },
-        [16] = { ids={ENC.AGI_25_2H, ENC.STR_25_2H, ENC.CRUSADER, ENC.IMPACT_9_2H, ENC.AGI_15, ENC.STR_15, ENC.RECOVERY}, name="+25 Agility or Strength (2H) / Crusader / Superior Impact (2H) / +15 Agility or Strength / Bear: Recovery" },
+    [2] = { -- Feral (Cat)
+        [1]  = { ids={ENC.VORACITY_AGI, ENC.VORACITY_STR, ENC.ARCANUM_RAPIDITY}, name="Voracity (Agi, Str) / Arcanum of Rapidity" },
+        [2]  = { ids={ENC.AGI_5, ENC.STR_5}, name="+5 Agility / +5 Strength" },
+        [5]  = { ids={ENC.STATS_4, ENC.STATS_3, ENC.KIT_RUGGED_FORCEFUL, ENC.KIT_THICK_FORCEFUL}, name="+4 Stats / +3 Stats / Forceful Rugged or Thick Kit" },
+        [7]  = { ids={ENC.VORACITY_AGI, ENC.VORACITY_STR, ENC.ARCANUM_RAPIDITY, ENC.KIT_RUGGED_FORCEFUL, ENC.KIT_THICK_FORCEFUL}, name="Voracity (Agi, Str) / Arcanum of Rapidity / Forceful Rugged or Thick Kit" },
+        [8]  = { ids={ENC.AGI_7, ENC.SPEED, ENC.KIT_RUGGED_FORCEFUL, ENC.KIT_THICK_FORCEFUL, ENC.AGI_5, ENC.MINOR_SPEED}, name="+7 Agility / Speed / Forceful Rugged or Thick Kit / +5 Agility / Minor Speed" },
+        [9]  = { ids={ENC.AGI_9, ENC.STR_9, ENC.AGI_7, ENC.STR_7}, name="+9 or +7 Agility / +9 or +7 Strength" },
+        [10] = { ids={ENC.STR_15, ENC.AGI_10, ENC.STR_10, ENC.HASTE_1, ENC.AGI_7, ENC.AGI_15}, name="+15 or +10 Strength / +10 Agility / Minor Haste / +7 Agility" },
+        [15] = { ids={ENC.AGI_5_CLOAK, ENC.AGI_3_LESSER, ENC.AGI_3_MINOR, ENC.SUBTLETY}, name="+5 or +3 Agility" },
+        [16] = { ids={ENC.AGI_25_2H, ENC.STR_25_2H, ENC.CRUSADER, ENC.IMPACT_9_2H, ENC.AGI_15, ENC.STR_15}, name="+25 Agility or Strength (2H) / Crusader / Superior Impact (2H) / +15 Agility or Strength" },
     },
     [3] = Extend(healer, { -- Restoration
         [1]  = Also(healer[1], ENC.ZG_DRUID),
         [7]  = Also(healer[7], ENC.ZG_DRUID),
     }),
+    [4] = { -- Feral (Bear): covers mitigation and threat sets
+        [1]  = { ids={ENC.VORACITY_STA, ENC.VORACITY_AGI, ENC.CONSTITUTION, ENC.VORACITY_STR, ENC.ARCANUM_PROTECTION, ENC.TENACITY, ENC.RESILIENCE, ENC.ARCANUM_RAPIDITY}, name="Voracity (Sta, Agi, Str) / Constitution / Arcanum of Protection / Tenacity / Resilience / Arcanum of Rapidity" },
+        [2]  = { ids={ENC.DEF_5, ENC.AGI_5, ENC.STR_5}, name="+5 Defense / +5 Agility / +5 Strength" },
+        [5]  = { ids={ENC.KIT_WILD_LEATHER, ENC.STATS_4, ENC.KIT_RUGGED, ENC.STA_10, ENC.STATS_3, ENC.KIT_RUGGED_FORCEFUL, ENC.STA_8, ENC.KIT_THICK, ENC.KIT_THICK_FORCEFUL, ENC.KIT_CORE}, name="Wild Leather Kit / +4 Stats / Rugged Kit / +10 Stamina / +3 Stats / Forceful Rugged Kit / +8 Stamina / Thick or Forceful Thick Kit" },
+        [7]  = { ids={ENC.KIT_WILD_LEATHER, ENC.KIT_RUGGED, ENC.VORACITY_STA, ENC.VORACITY_AGI, ENC.KIT_RUGGED_FORCEFUL, ENC.CONSTITUTION, ENC.VORACITY_STR, ENC.ARCANUM_PROTECTION, ENC.KIT_THICK, ENC.KIT_THICK_FORCEFUL, ENC.TENACITY, ENC.RESILIENCE, ENC.ARCANUM_RAPIDITY, ENC.KIT_CORE}, name="Wild Leather Kit / Rugged Kit / Voracity (Sta, Agi, Str) / Forceful Rugged Kit / Constitution / Arcanum of Protection / Thick or Forceful Thick Kit / Tenacity / Resilience / Arcanum of Rapidity" },
+        [8]  = { ids={ENC.KIT_WILD_LEATHER, ENC.KIT_RUGGED, ENC.AGI_7, ENC.KIT_RUGGED_FORCEFUL, ENC.STA_7, ENC.SPEED, ENC.KIT_THICK, ENC.KIT_THICK_FORCEFUL, ENC.AGI_5, ENC.MINOR_SPEED, ENC.KIT_CORE}, name="Wild Leather Kit / Rugged Kit / +7 Agility / Forceful Rugged Kit / +7 Stamina / Speed / Thick or Forceful Thick Kit / +5 Agility / Minor Speed" },
+        [9]  = { ids={ENC.DEF_9, ENC.AGI_9, ENC.STA_9, ENC.STR_9, ENC.DEF_7, ENC.AGI_7, ENC.STA_7, ENC.STR_7}, name="+9 or +7 Defense / +9 or +7 Agility / +9 or +7 Stamina / +9 or +7 Strength" },
+        [10] = { ids={ENC.KIT_WILD_LEATHER, ENC.KIT_RUGGED, ENC.AGI_10, ENC.STR_15, ENC.KIT_RUGGED_FORCEFUL, ENC.STR_10, ENC.HASTE_1, ENC.AGI_7, ENC.KIT_THICK, ENC.THREAT, ENC.AGI_15, ENC.KIT_CORE}, name="Wild Leather Kit / Rugged Kit / +10 Agility / +15 or +10 Strength / Forceful Rugged Kit / Minor Haste / +7 Agility / Thick Kit" },
+        [15] = { ids={ENC.AGI_5_CLOAK, ENC.ARMOR_70, ENC.ARMOR_60, ENC.AGI_3_LESSER, ENC.AGI_3_MINOR, ENC.ALL_RES_5, ENC.FIRE_RES_15, ENC.FIRE_RES_12, ENC.NATURE_RES_15, ENC.DODGE}, name="+5 Agility / +70 or +60 Armor / +3 Agility / +5 All Resistances / Fire or Nature Resistance" },
+        [16] = { ids={ENC.AGI_25_2H, ENC.STR_25_2H, ENC.CRUSADER, ENC.RECOVERY, ENC.IMPACT_9_2H, ENC.AGI_15, ENC.STR_15}, name="+25 Agility or Strength (2H) / Crusader / Recovery / Superior Impact (2H) / +15 Agility or Strength" },
+    },
 }
 
 -- ── Sweat Mode Enchant Database ───────────────────────────────────────────────
@@ -514,17 +534,25 @@ B.SWEAT_ENCHANTS["PALADIN"] = {
         [16] = { ids={ENC.CRUSADER, ENC.AGI_15, ENC.SP_30}, name="Crusader / +15 Agility / +30 Spell Power" },
         [17] = { ids={ENC.STA_12, ENC.STA_9, ENC.BLOCK_2}, name="+12 or +9 Stamina / +2% Block" },
     }),
-    [3] = Extend(sweatMelee, { -- Retribution, Shockadin included
-        [1]  = { ids={ENC.ARCANUM_RAPIDITY, ENC.ARCANUM_FOCUS}, name="Arcanum of Rapidity / Shockadin: Focus" },
+    [3] = Extend(sweatMelee, { -- Retribution
         [2]  = { ids={ENC.STR_5, ENC.SP_6}, name="+5 Strength / +6 Spell Power" },
-        [5]  = { ids={ENC.STATS_4, ENC.INT_10}, name="+4 Stats / Shockadin: +10 Intellect" },
-        [7]  = { ids={ENC.ARCANUM_RAPIDITY, ENC.ARCANUM_FOCUS}, name="Arcanum of Rapidity / Shockadin: Focus" },
-        [8]  = { ids={ENC.SPEED, ENC.AGI_7, ENC.KIT_RUGGED_MYSTIC}, name="Speed / +7 Agility / Shockadin: Mystic Rugged Kit" },
         [9]  = { ids={ENC.SP_16, ENC.STR_9}, name="+16 Spell Power / +9 Strength" },
         [10] = { ids={ENC.HOLY_POWER, ENC.STR_15, ENC.HASTE_1}, name="Holy Power / +15 Strength / Minor Haste" },
         [16] = { ids={ENC.CRUSADER, ENC.SPELLBLASTING_2H, ENC.COUNTERWEIGHT_2H}, name="Crusader / Spellblasting (2H) / Counterweight (2H)" },
         [17] = sweatSpellShield,
     }),
+    [4] = { -- Shockadin
+        [1]  = { ids={ENC.ARCANUM_FOCUS}, name="Arcanum of Focus" },
+        [2]  = { ids={ENC.SP_6}, name="+6 Spell Power" },
+        [5]  = { ids={ENC.INT_10, ENC.STATS_4, ENC.KIT_RUGGED_MYSTIC}, name="+10 Intellect / +4 Stats / Mystic Rugged Kit" },
+        [7]  = { ids={ENC.ARCANUM_FOCUS}, name="Arcanum of Focus" },
+        [8]  = { ids={ENC.KIT_RUGGED_MYSTIC, ENC.SPEED}, name="Mystic Rugged Kit / Speed" },
+        [9]  = { ids={ENC.SP_16}, name="+16 Spell Power" },
+        [10] = { ids={ENC.HOLY_POWER, ENC.HASTE_1}, name="Holy Power / Minor Haste" },
+        [15] = sweatMelee[15],
+        [16] = { ids={ENC.SPELLBLASTING_2H, ENC.COUNTERWEIGHT_2H, ENC.SP_30, ENC.CRUSADER}, name="Spellblasting (2H) / Counterweight (2H) / +30 Spell Power / Crusader" },
+        [17] = sweatSpellShield,
+    },
 }
 
 -- ── HUNTER (Sweat) ───────────────────────────────────────────────────────────
@@ -627,21 +655,32 @@ B.SWEAT_ENCHANTS["DRUID"] = {
     [1] = Extend(sweatCaster, { -- Balance
         [10] = { ids={ENC.ARCANE_POWER, ENC.NATURAL_POWER, ENC.HASTE_1}, name="Arcane Power / Natural Power / Minor Haste" },
     }),
-    [2] = { -- Feral Combat: cats and bears share this tab
-        [1]  = { ids={ENC.VORACITY_AGI, ENC.VORACITY_STR, ENC.VORACITY_STA, ENC.CONSTITUTION}, name="Voracity (Agi, Str) / Bear: Voracity (Sta), Constitution" },
-        [2]  = { ids={ENC.AGI_5, ENC.DEF_5}, name="+5 Agility / Bear: +5 Defense" },
-        [5]  = { ids={ENC.STATS_4, ENC.KIT_WILD_LEATHER, ENC.KIT_RUGGED}, name="+4 Stats / Bear: Wild Leather or Rugged Kit" },
-        [7]  = { ids={ENC.VORACITY_AGI, ENC.VORACITY_STR, ENC.KIT_RUGGED_FORCEFUL, ENC.KIT_WILD_LEATHER, ENC.KIT_RUGGED}, name="Voracity (Agi, Str) / Bear: Forceful Rugged, Wild Leather or Rugged Kit" },
-        [8]  = { ids={ENC.AGI_7, ENC.SPEED, ENC.KIT_RUGGED_FORCEFUL, ENC.KIT_WILD_LEATHER, ENC.KIT_RUGGED}, name="+7 Agility / Speed / Bear: Forceful Rugged, Wild Leather or Rugged Kit" },
-        [9]  = { ids={ENC.AGI_9, ENC.STR_9, ENC.DEF_9}, name="+9 Agility / +9 Strength / Bear: +9 Defense" },
-        [10] = { ids={ENC.STR_15, ENC.AGI_10, ENC.KIT_WILD_LEATHER, ENC.KIT_RUGGED, ENC.THREAT, ENC.AGI_15}, name="+15 Strength / +10 Agility / Bear: Wild Leather or Rugged Kit" },
-        [15] = { ids={ENC.AGI_5_CLOAK, ENC.ARMOR_70, ENC.DODGE, ENC.SUBTLETY}, name="+5 Agility / Bear: +70 Armor" },
-        [16] = { ids={ENC.AGI_25_2H, ENC.STR_25_2H, ENC.CRUSADER, ENC.IMPACT_9_2H, ENC.AGI_15, ENC.RECOVERY}, name="+25 Agility or Strength (2H) / Crusader / Superior Impact (2H) / +15 Agility / Bear: Recovery" },
+    [2] = { -- Feral (Cat)
+        [1]  = { ids={ENC.VORACITY_AGI, ENC.VORACITY_STR}, name="Voracity (Agi, Str)" },
+        [2]  = { ids={ENC.AGI_5}, name="+5 Agility" },
+        [5]  = { ids={ENC.STATS_4}, name="+4 Stats" },
+        [7]  = { ids={ENC.VORACITY_AGI, ENC.VORACITY_STR}, name="Voracity (Agi, Str)" },
+        [8]  = { ids={ENC.AGI_7, ENC.SPEED}, name="+7 Agility / Speed" },
+        [9]  = { ids={ENC.AGI_9, ENC.STR_9}, name="+9 Agility / +9 Strength" },
+        [10] = { ids={ENC.STR_15, ENC.AGI_10, ENC.AGI_15}, name="+15 Strength / +10 Agility" },
+        [15] = { ids={ENC.AGI_5_CLOAK, ENC.SUBTLETY}, name="+5 Agility" },
+        [16] = { ids={ENC.AGI_25_2H, ENC.STR_25_2H, ENC.CRUSADER, ENC.IMPACT_9_2H, ENC.AGI_15}, name="+25 Agility or Strength (2H) / Crusader / Superior Impact (2H) / +15 Agility" },
     },
     [3] = Extend(sweatHealer, { -- Restoration
         [1]  = { ids={ENC.ARCANUM_FOCUS, ENC.VORACITY_SPI, ENC.ZG_DRUID}, name="Arcanum of Focus / Voracity (Spi)" },
         [7]  = { ids={ENC.ARCANUM_FOCUS, ENC.VORACITY_SPI, ENC.ZG_DRUID}, name="Arcanum of Focus / Voracity (Spi)" },
     }),
+    [4] = { -- Feral (Bear)
+        [1]  = { ids={ENC.VORACITY_STA, ENC.VORACITY_AGI, ENC.CONSTITUTION, ENC.VORACITY_STR}, name="Voracity (Sta, Agi, Str) / Constitution" },
+        [2]  = { ids={ENC.DEF_5, ENC.AGI_5}, name="+5 Defense / +5 Agility" },
+        [5]  = { ids={ENC.KIT_WILD_LEATHER, ENC.STATS_4, ENC.KIT_RUGGED}, name="Wild Leather Kit / +4 Stats / Rugged Kit" },
+        [7]  = { ids={ENC.KIT_WILD_LEATHER, ENC.KIT_RUGGED, ENC.VORACITY_STA, ENC.VORACITY_AGI, ENC.KIT_RUGGED_FORCEFUL}, name="Wild Leather Kit / Rugged Kit / Voracity (Sta, Agi) / Forceful Rugged Kit" },
+        [8]  = { ids={ENC.KIT_WILD_LEATHER, ENC.KIT_RUGGED, ENC.AGI_7, ENC.KIT_RUGGED_FORCEFUL, ENC.SPEED}, name="Wild Leather Kit / Rugged Kit / +7 Agility / Forceful Rugged Kit / Speed" },
+        [9]  = { ids={ENC.DEF_9, ENC.AGI_9, ENC.STR_9}, name="+9 Defense / +9 Agility / +9 Strength" },
+        [10] = { ids={ENC.KIT_WILD_LEATHER, ENC.KIT_RUGGED, ENC.AGI_10, ENC.STR_15, ENC.THREAT, ENC.AGI_15}, name="Wild Leather Kit / Rugged Kit / +10 Agility / +15 Strength" },
+        [15] = { ids={ENC.AGI_5_CLOAK, ENC.ARMOR_70, ENC.DODGE}, name="+5 Agility / +70 Armor" },
+        [16] = { ids={ENC.AGI_25_2H, ENC.STR_25_2H, ENC.CRUSADER, ENC.RECOVERY, ENC.AGI_15}, name="+25 Agility or Strength (2H) / Crusader / Recovery / +15 Agility" },
+    },
 }
 
 -- ── Query API ─────────────────────────────────────────────────────────────────

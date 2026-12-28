@@ -103,19 +103,21 @@ function U.SlotName(slotId)
 end
 
 -- ── Theme ─────────────────────────────────────────────────────────────────────
--- Dark flat panels with one orange accent. Every window is built from the
--- helpers below, so a colour changed here changes everywhere.
+-- Dark flat panels. Every window is built from the helpers below, so a colour
+-- changed here changes everywhere. The colours are sampled from the Teräs guild
+-- banner: crimson flags, ember glow, charred brown walls and warm steel.
 
 U.COLORS = {
-    accent   = { 1.00, 0.55, 0.20 },
-    window   = { 0.075, 0.08, 0.09 },
-    sidebar  = { 0.05, 0.053, 0.06 },
-    card     = { 0.13, 0.137, 0.15 },
-    control  = { 0.105, 0.11, 0.122 },
-    line     = { 0.25, 0.26, 0.29 },
-    text     = { 0.93, 0.94, 0.96 },
-    muted    = { 0.60, 0.62, 0.67 },
-    disabled = { 0.36, 0.37, 0.41 },
+    accent   = { 0.72, 0.20, 0.16 },  -- crimson: fills, glows, selection
+    ember    = { 0.95, 0.55, 0.22 },  -- captions, icons, highlighted text
+    window   = { 0.090, 0.050, 0.042 },
+    sidebar  = { 0.055, 0.028, 0.022 },
+    card     = { 0.165, 0.092, 0.074 },
+    control  = { 0.125, 0.066, 0.053 },
+    line     = { 0.34, 0.20, 0.16 },
+    text     = { 0.98, 0.94, 0.91 },
+    muted    = { 0.76, 0.61, 0.54 },
+    disabled = { 0.56, 0.43, 0.37 },
 }
 local C = U.COLORS
 
@@ -153,14 +155,15 @@ function U.Icon(parent, name, size, color)
     return t
 end
 
--- One colour fading between two alphas, left to right or bottom to top.
-function U.Fade(parent, layer, color, fromAlpha, toAlpha, orientation)
+-- Left-to-right fade between two alphas, and into a second colour if given
+function U.Fade(parent, layer, color, fromAlpha, toAlpha, toColor)
     local t = parent:CreateTexture(nil, layer or "BACKGROUND")
     t:SetTexture(WHITE)
     local r, g, b = unpack(color)
     if t.SetGradient and CreateColor then
-        t:SetGradient(orientation or "HORIZONTAL",
-            CreateColor(r, g, b, fromAlpha), CreateColor(r, g, b, toAlpha))
+        local r2, g2, b2 = unpack(toColor or color)
+        t:SetGradient("HORIZONTAL",
+            CreateColor(r, g, b, fromAlpha), CreateColor(r2, g2, b2, toAlpha))
     else
         t:SetVertexColor(r, g, b, math.max(fromAlpha, toAlpha) / 2)
     end
@@ -200,7 +203,7 @@ function U.Tooltip(frame, getText)
         if not text or text == "" then return end
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
         GameTooltip:SetText(text, 1, 1, 1, 1, true)
-        if hint then GameTooltip:AddLine(hint, C.accent[1], C.accent[2], C.accent[3], true) end
+        if hint then GameTooltip:AddLine(hint, C.ember[1], C.ember[2], C.ember[3], true) end
         GameTooltip:Show()
     end)
     frame:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -229,22 +232,22 @@ function U.CreateWindow(opts)
     U.Outline(f, C.line, 1)
 
     -- Warm glow behind the header, accent line above and below it
-    local glow = U.Fade(f, "BORDER", C.accent, 0.02, 0.13)
+    local glow = U.Fade(f, "BORDER", C.accent, 0.04, 0.30)
     glow:SetPoint("TOPLEFT", left, -1)
     glow:SetPoint("TOPRIGHT", -1, -1)
     glow:SetHeight(U.HEADER_H - 1)
 
-    local top = U.Fade(f, "ARTWORK", C.accent, 1, 0.15)
+    local top = U.Fade(f, "ARTWORK", C.accent, 1, 1, C.ember)
     top:SetPoint("TOPLEFT")
     top:SetPoint("TOPRIGHT")
     top:SetHeight(2)
 
-    local under = U.Fade(f, "ARTWORK", C.accent, 0.9, 0)
+    local under = U.Fade(f, "ARTWORK", C.ember, 0.8, 0, C.accent)
     under:SetPoint("TOPLEFT", left + 16, -U.HEADER_H)
     under:SetPoint("TOPRIGHT", -16, -U.HEADER_H)
     under:SetHeight(1)
 
-    f.kicker = U.Text(f, 11, C.accent)
+    f.kicker = U.Text(f, 11, C.ember)
     f.kicker:SetPoint("TOPLEFT", left + 16, -13)
     f.kicker:SetText(opts.kicker or "")
 
@@ -257,7 +260,7 @@ function U.CreateWindow(opts)
     close:SetPoint("TOPRIGHT", -12, -19)
     local x = U.Icon(close, "close", 16, C.muted)
     x:SetPoint("CENTER")
-    close:SetScript("OnEnter", function() x:SetVertexColor(unpack(C.accent)) end)
+    close:SetScript("OnEnter", function() x:SetVertexColor(unpack(C.ember)) end)
     close:SetScript("OnLeave", function() x:SetVertexColor(unpack(C.muted)) end)
     close:SetScript("OnClick", function() f:Hide() end)
     f.closeBtn = close
@@ -286,16 +289,14 @@ function U.CreateButton(parent, text, width, height, primary, onClick)
     local function Paint()
         local enabled = b:IsEnabled()
         if primary and enabled then
-            bg:SetVertexColor(C.accent[1], C.accent[2], C.accent[3], hovered and 1 or 0.85)
-            label:SetTextColor(0.08, 0.06, 0.04)
-            label:SetShadowOffset(0, 0)
-            setOutline(C.accent)
+            bg:SetVertexColor(C.accent[1], C.accent[2], C.accent[3], 1)
+            label:SetTextColor(unpack(C.text))
+            setOutline(hovered and C.ember or C.accent)
         else
             local fill = (hovered and enabled) and C.card or C.control
             bg:SetVertexColor(fill[1], fill[2], fill[3], 1)
             label:SetTextColor(unpack(enabled and C.text or C.disabled))
-            label:SetShadowOffset(1, -1)
-            setOutline((hovered and enabled) and C.accent or C.line)
+            setOutline((hovered and enabled) and C.ember or C.line)
         end
     end
     b:SetScript("OnEnter",   function() hovered = true;  Paint() end)
@@ -403,7 +404,7 @@ function U.ShowMenu(items, anchor)
     for i, item in ipairs(items) do
         local row = MenuRow(i)
         row.label:SetText(item.text)
-        row.label:SetTextColor(unpack(item.checked and C.accent or C.text))
+        row.label:SetTextColor(unpack(item.checked and C.ember or C.text))
         row.func = item.func
         row:Show()
         width = math.max(width, row.label:GetStringWidth() + 24)
@@ -513,7 +514,7 @@ U.ROW_H = 26
 -- columns = { { text=, x= }, ... }; draws the captions and the line under them
 function U.TableHeader(parent, columns, y, left, right)
     for _, col in ipairs(columns) do
-        local fs = U.Text(parent, 12, C.accent)
+        local fs = U.Text(parent, 12, C.ember)
         fs:SetPoint("TOPLEFT", left + col.x, y)
         fs:SetText(col.text)
     end

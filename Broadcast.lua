@@ -161,9 +161,9 @@ function BC.WhisperAll()
     end
 
     if count > 0 then
-        print("|cff00ccff[TRI]|r " .. string.format(L["WHISPER_SENT"], count))
+        print("|cfff28c38[TRI]|r " .. string.format(L["WHISPER_SENT"], count))
     else
-        print("|cff00ccff[TRI]|r " .. L["NO_ISSUES_FOUND"])
+        print("|cfff28c38[TRI]|r " .. L["NO_ISSUES_FOUND"])
     end
 end
 
@@ -181,23 +181,23 @@ function BC.WhisperPlayer(keyOrName)
     end
 
     if not record then
-        print("|cff00ccff[TRI]|r Player not found: " .. tostring(keyOrName))
+        print("|cfff28c38[TRI]|r Player not found: " .. tostring(keyOrName))
         return
     end
 
     local msg = BC.BuildWhisperMessage(record)
     if msg then
         QueueMessage(msg, "WHISPER", record.name)
-        print("|cff00ccff[TRI]|r Whispered " .. record.name .. ".")
+        print("|cfff28c38[TRI]|r Whispered " .. record.name .. ".")
     else
-        print("|cff00ccff[TRI]|r " .. record.name .. " has no gear issues.")
+        print("|cfff28c38[TRI]|r " .. record.name .. " has no gear issues.")
     end
 end
 
 -- Announce a summary of all issues to group chat.
 function BC.AnnounceRaid()
     if not IsInGroup() then
-        print("|cff00ccff[TRI]|r " .. L["NOT_IN_GROUP"])
+        print("|cfff28c38[TRI]|r " .. L["NOT_IN_GROUP"])
         return
     end
 
@@ -227,7 +227,7 @@ function BC.AnnounceRaid()
     end
 
     if #lines == 0 then
-        print("|cff00ccff[TRI]|r " .. L["NO_ISSUES_FOUND"])
+        print("|cfff28c38[TRI]|r " .. L["NO_ISSUES_FOUND"])
         return
     end
 
@@ -238,13 +238,13 @@ function BC.AnnounceRaid()
         QueueMessage(line, channel, nil)
     end
 
-    print("|cff00ccff[TRI]|r " .. L["ANNOUNCE_SENT"])
+    print("|cfff28c38[TRI]|r " .. L["ANNOUNCE_SENT"])
 end
 
 -- Show a confirmation dialog before announcing to group.
 function BC.ConfirmAnnounce()
     if not IsInGroup() then
-        print("|cff00ccff[TRI]|r " .. L["NOT_IN_GROUP"])
+        print("|cfff28c38[TRI]|r " .. L["NOT_IN_GROUP"])
         return
     end
 
