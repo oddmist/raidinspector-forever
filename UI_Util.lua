@@ -124,14 +124,22 @@ local C = U.COLORS
 local MEDIA = "Interface\\AddOns\\RaidInspector\\Media\\"
 local WHITE = "Interface\\BUTTONS\\WHITE8X8"
 
--- Arial Narrow ships with the game but only has Latin glyphs, so other clients
--- keep the font their locale uses.
-local LATIN = { enUS=true, enGB=true, deDE=true, frFR=true, esES=true, esMX=true, itIT=true, ptBR=true }
-local FONT  = LATIN[GetLocale()] and "Fonts\\ARIALN.TTF" or STANDARD_TEXT_FONT
+-- Overpass has Latin and Cyrillic glyphs. Korean and Chinese clients keep
+-- the font their locale uses.
+local CJK  = { koKR=true, zhCN=true, zhTW=true }
+local FONT = CJK[GetLocale()] and STANDARD_TEXT_FONT or MEDIA .. "Overpass-SemiBold.ttf"
+
+-- The game finds new font files only after a restart, so fall back until then
+local function SetFont(region, size)
+    local ok, found = pcall(region.SetFont, region, FONT, size, "")
+    if not (ok and found) then
+        region:SetFont(STANDARD_TEXT_FONT, size, "")
+    end
+end
 
 function U.Text(parent, size, color, justify)
     local fs = parent:CreateFontString(nil, "OVERLAY")
-    fs:SetFont(FONT, size or 13, "")
+    SetFont(fs, size or 13)
     fs:SetTextColor(unpack(color or C.text))
     fs:SetShadowColor(0, 0, 0, 0.8)
     fs:SetShadowOffset(1, -1)
@@ -318,7 +326,7 @@ end
 -- ── Edit box ──────────────────────────────────────────────────────────────────
 
 function U.StyleEditBox(editBox)
-    editBox:SetFont(FONT, 13, "")
+    SetFont(editBox, 13)
     editBox:SetTextColor(unpack(C.text))
     editBox:SetTextInsets(8, 8, 4, 4)
     editBox:SetAutoFocus(false)

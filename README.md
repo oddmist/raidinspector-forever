@@ -145,6 +145,8 @@ All data is stored in `RaidInspectorDB`:
 
 The icons in `Media/` are drawn by `python3 tools/make_media.py`.
 
+The font is [Overpass](https://github.com/RedHatOfficial/Overpass) SemiBold, used under the SIL Open Font License (`Media/OFL.txt`). `tools/make_font.py` adjusts its line height.
+
 Pushing a `v*` tag builds the zip, creates the GitHub release and writes the version into the TOC on `master`.
 
 ## License
