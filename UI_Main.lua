@@ -219,6 +219,11 @@ local function BuildMainWindow()
         left = SIDEBAR_W, kicker = L["GEAR_CHECK"], title = L["RAID_OVERVIEW"],
     })
     mainFrame:SetPoint("CENTER", UIParent, "CENTER")
+    -- The detail panel closes with the main window. OnHide also fires when the
+    -- whole UI is hidden (Alt-Z); IsShown stays true then, so the panel is kept.
+    mainFrame:SetScript("OnHide", function(self)
+        if not self:IsShown() then RaidInspectorUIDetail.Hide() end
+    end)
     BuildSidebar()
 
     local left = SIDEBAR_W + PADDING  -- content starts right of the sidebar
