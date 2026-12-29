@@ -142,7 +142,7 @@ function I.RescanFailed()
         if UnitExists(token)
             and not UnitIsUnit(token, "player")
             and UnitIsConnected(token) then
-            local name = UnitName(token)
+            local name = RaidInspectorData.FullName(token)
             if name and failedNames[name] then
                 table.insert(queue, token)
             end
@@ -179,9 +179,9 @@ function I.AdvanceQueue()
 
     -- Skip offline players
     if not UnitIsConnected(unit) then
-        local name, realm = UnitName(unit)
+        local name = RaidInspectorData.FullName(unit)
         if name then
-            RaidInspectorData.StoreOffline(name, realm)
+            RaidInspectorData.StoreOffline(name)
         end
         current = current + 1
         RaidInspector.Fire("SCAN_UPDATED", current - 1, #queue)
@@ -201,9 +201,9 @@ function I.AdvanceQueue()
     local unitAtDispatch = unit
     SetTimeout(TIMEOUT_SEC, function()
         if isScanning and queue[current] == unitAtDispatch then
-            local name, realm = UnitName(unitAtDispatch)
+            local name = RaidInspectorData.FullName(unitAtDispatch)
             if name then
-                RaidInspectorData.StoreTimeout(name, realm)
+                RaidInspectorData.StoreTimeout(name)
             end
             current = current + 1
             RaidInspector.Fire("SCAN_UPDATED", current - 1, #queue)
@@ -249,9 +249,9 @@ function I.InspectTarget()
     -- Start timeout watchdog
     SetTimeout(TIMEOUT_SEC, function()
         if isScanning and queue[current] == "target" then
-            local name = UnitName("target")
+            local name = RaidInspectorData.FullName("target")
             if name then
-                RaidInspectorData.StoreTimeout(name, nil)
+                RaidInspectorData.StoreTimeout(name)
             end
             isScanning = false
             RaidInspector.Fire("SCAN_UPDATED")
@@ -272,7 +272,7 @@ function I.InspectByName(playerName)
     end
 
     -- Check self
-    if playerName == UnitName("player") then
+    if playerName == RaidInspectorData.FullName("player") then
         RaidInspectorData.HarvestSelf()
         RaidInspector.Fire("SCAN_UPDATED")
         print("|cfff28c38[TRI]|r Rescanned self.")
@@ -284,7 +284,7 @@ function I.InspectByName(playerName)
     if IsInRaid() then
         for i = 1, GetNumGroupMembers() do
             local token = "raid" .. i
-            local name = UnitName(token)
+            local name = RaidInspectorData.FullName(token)
             if name == playerName then
                 unit = token
                 break
@@ -293,7 +293,7 @@ function I.InspectByName(playerName)
     elseif IsInGroup() then
         for i = 1, GetNumGroupMembers() - 1 do
             local token = "party" .. i
-            local name = UnitName(token)
+            local name = RaidInspectorData.FullName(token)
             if name == playerName then
                 unit = token
                 break
@@ -307,7 +307,7 @@ function I.InspectByName(playerName)
     end
 
     if not UnitIsConnected(unit) then
-        RaidInspectorData.StoreOffline(playerName, nil)
+        RaidInspectorData.StoreOffline(playerName)
         RaidInspector.Fire("SCAN_UPDATED")
         print("|cfff28c38[TRI]|r " .. playerName .. " is offline.")
         return
@@ -322,7 +322,7 @@ function I.InspectByName(playerName)
 
     SetTimeout(TIMEOUT_SEC, function()
         if isScanning and queue[current] == unit then
-            RaidInspectorData.StoreTimeout(playerName, nil)
+            RaidInspectorData.StoreTimeout(playerName)
             isScanning = false
             RaidInspector.Fire("SCAN_UPDATED")
             print("|cfff28c38[TRI]|r Rescan of " .. playerName .. " timed out.")

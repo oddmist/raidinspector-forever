@@ -8,7 +8,7 @@ local D = RaidInspectorData
 -- is decided in Rules.lua; the rest are stored for display.
 D.ALL_SLOTS = { 1, 2, 3, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18 }
 
-local DB_VERSION = 3
+local DB_VERSION = 4
 
 -- ── Initialization ────────────────────────────────────────────────────────────
 
@@ -35,6 +35,19 @@ function D.Init()
         end
         db.sweatMode = nil
     end
+    if v < 4 then
+        -- v3 → v4: players are keyed by full name. Surnames used to be stored as
+        -- the realm; records without one can't be completed, so they are dropped.
+        local players = {}
+        for _, record in pairs(db.players or {}) do
+            if record.name and record.realm and record.realm ~= "" then
+                record.name  = record.name .. " " .. record.realm
+                record.realm = nil
+                players[record.name] = record
+            end
+        end
+        db.players = players
+    end
     db.version = DB_VERSION
 
     db.players          = db.players          or {}
@@ -43,11 +56,14 @@ function D.Init()
     if db.checkMode == nil then db.checkMode = "recommended" end
 end
 
--- ── Key helpers ───────────────────────────────────────────────────────────────
+-- ── Player names ──────────────────────────────────────────────────────────────
+-- Forever has no realms: UnitName returns the first name and the surname, and
+-- whispers only reach the full "Name Surname". Records are keyed by it too.
 
-local function PlayerKey(name, realm)
-    if realm and realm ~= "" then
-        return name .. "-" .. realm
+function D.FullName(unit)
+    local name, surname = UnitName(unit)
+    if name and surname and surname ~= "" then
+        return name .. " " .. surname
     end
     return name
 end
@@ -85,13 +101,12 @@ end
 -- Read our own gear and spec without NotifyInspect.
 
 function D.HarvestSelf()
-    local name   = UnitName("player")
+    local name   = D.FullName("player")
     if not name then return end  -- guard: can be nil during logout/loading screen
-    local realm  = GetRealmName()
     local _, class = UnitClass("player")
     local level  = UnitLevel("player")
 
-    local record = D.BuildRecord(name, realm, class, level)
+    local record = D.BuildRecord(name, class, level)
 
     -- Detect spec FIRST so FillSlotFlags can use it for BiS comparisons
     record.spec = RaidInspectorSpec.DetectSelf(class)
@@ -108,21 +123,21 @@ function D.HarvestSelf()
     end
 
     D.ComputeAggregates(record)
-    RaidInspectorDB.players[PlayerKey(name, realm)] = record
+    RaidInspectorDB.players[name] = record
 end
 
 -- ── Harvest inspected unit ────────────────────────────────────────────────────
 -- Called synchronously inside INSPECT_READY. Returns the stored record.
 
 function D.HarvestInspectData(unit)
-    local name, realm = UnitName(unit)
+    local name = D.FullName(unit)
     if not name then return nil end
 
     local _, class = UnitClass(unit)
     local level    = UnitLevel(unit)
     local spec     = RaidInspectorSpec.DetectFromInspect(class)
 
-    local record = D.BuildRecord(name, realm, class, level)
+    local record = D.BuildRecord(name, class, level)
     record.spec  = spec
 
     for _, slotId in ipairs(D.ALL_SLOTS) do
@@ -138,8 +153,7 @@ function D.HarvestInspectData(unit)
 
     D.ComputeAggregates(record)
 
-    local key = PlayerKey(name, realm)
-    RaidInspectorDB.players[key] = record
+    RaidInspectorDB.players[name] = record
     RaidInspectorDB.lastScan = time()
 
     return record
@@ -147,10 +161,9 @@ end
 
 -- ── Internal helpers ──────────────────────────────────────────────────────────
 
-function D.BuildRecord(name, realm, class, level)
+function D.BuildRecord(name, class, level)
     return {
         name    = name,
-        realm   = realm or "",
         class   = class or "UNKNOWN",
         level   = level or 0,
         scannedAt = time(),
@@ -220,10 +233,6 @@ end
 
 -- ── Public read API ───────────────────────────────────────────────────────────
 
-function D.GetPlayer(name, realm)
-    return RaidInspectorDB.players[PlayerKey(name, realm)]
-end
-
 function D.GetPlayerByKey(key)
     return RaidInspectorDB.players[key]
 end
@@ -232,11 +241,10 @@ function D.GetAllPlayers()
     return RaidInspectorDB.players
 end
 
-function D.StoreOffline(name, realm)
-    local key = PlayerKey(name or "Unknown", realm)
-    RaidInspectorDB.players[key] = {
-        name    = name or "Unknown",
-        realm   = realm or "",
+function D.StoreOffline(name)
+    name = name or "Unknown"
+    RaidInspectorDB.players[name] = {
+        name    = name,
         class   = "UNKNOWN",
         level   = 0,
         scannedAt = time(),
@@ -248,11 +256,10 @@ function D.StoreOffline(name, realm)
     }
 end
 
-function D.StoreTimeout(name, realm)
-    local key = PlayerKey(name or "Unknown", realm)
-    RaidInspectorDB.players[key] = {
-        name    = name or "Unknown",
-        realm   = realm or "",
+function D.StoreTimeout(name)
+    name = name or "Unknown"
+    RaidInspectorDB.players[name] = {
+        name    = name,
         class   = "UNKNOWN",
         level   = 0,
         scannedAt = time(),
