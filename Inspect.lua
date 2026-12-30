@@ -6,6 +6,9 @@ local I = RaidInspectorInspect
 
 local THROTTLE_SEC = 1.2   -- min seconds between NotifyInspect calls
 local TIMEOUT_SEC  = 3.0   -- seconds to wait for INSPECT_READY before skipping
+local POLL_SEC     = 0.2   -- seconds between gear reads once data starts arriving
+local SETTLE_SEC   = 0.6   -- gear counts as complete after this long without news
+local GEAR_SEC     = 4.0   -- give up waiting for the remaining items after this
 
 -- ── State ─────────────────────────────────────────────────────────────────────
 
@@ -13,6 +16,7 @@ local queue        = {}    -- ordered list of unit tokens: {"raid1", "raid2", ..
 local current      = 0     -- index of item currently being inspected
 local isScanning   = false
 local lastNotify   = 0     -- GetTime() of last NotifyInspect call
+local reading      = nil   -- player whose gear is arriving, see OnInspectReady
 local timeoutTimer = nil   -- C_Timer handle (or our fallback frame ticker)
 
 -- ── Timer abstraction ─────────────────────────────────────────────────────────
@@ -101,6 +105,7 @@ end
 function I.StopScan()
     isScanning = false
     CancelTimeout()
+    reading = nil
     queue   = {}
     current = 0
 end
@@ -332,6 +337,44 @@ function I.InspectByName(playerName)
     NotifyInspect(unit)
 end
 
+-- ── Reading gear ──────────────────────────────────────────────────────────────
+
+local function FinishReading(complete)
+    local r = reading
+    reading = nil
+    RaidInspectorData.StoreInspected(r.name, r.class, r.level, r.spec, r.links, complete)
+
+    current = current + 1
+    RaidInspector.Fire("SCAN_UPDATED", current - 1, #queue)
+
+    -- Throttle before next inspect
+    local elapsed = GetTime() - lastNotify
+    CallAfter(math.max(0, THROTTLE_SEC - elapsed), I.AdvanceQueue)
+end
+
+local function PollGear(r)
+    if reading ~= r then return end  -- scan stopped or restarted
+
+    -- The target or roster changed: only what has arrived so far can be trusted
+    local gone = UnitGUID(r.unit) ~= r.guid
+    if not gone then
+        local changed
+        changed, r.unread, r.uncached = RaidInspectorData.ReadGear(r.unit, r.links)
+        if changed then r.lastNews = GetTime() end
+    end
+
+    local now      = GetTime()
+    local settled  = now - r.lastNews >= SETTLE_SEC
+    local readable = not r.unread and next(r.links) ~= nil
+    if settled and readable and not r.uncached then
+        FinishReading(true)
+    elseif gone or now - r.started >= GEAR_SEC then
+        FinishReading(readable and settled)
+    else
+        CallAfter(POLL_SEC, function() PollGear(r) end)
+    end
+end
+
 -- ── INSPECT_READY handler ─────────────────────────────────────────────────────
 -- Called by RaidInspector.lua's OnEvent dispatch.
 -- Argument: guid of the unit whose inspection data is now available.
@@ -348,19 +391,25 @@ function I.OnInspectReady(guid)
         return
     end
 
-    -- Cancel the timeout watchdog
+    -- One request answers with a burst of events while the items stream in.
+    -- Talents are read only here: the game holds one inspected player's talents
+    -- at a time, and another addon's inspect can replace them between events.
+    local _, class = UnitClass(unit)
+    local spec = RaidInspectorSpec.DetectFromInspect(class)
+    if reading then
+        reading.lastNews = GetTime()
+        if spec.tab ~= 0 then reading.spec = spec end
+        return
+    end
+
+    local name = RaidInspectorData.FullName(unit)
+    if not name then return end  -- the timeout moves the scan on
+
     CancelTimeout()
-
-    -- Harvest gear and talent data synchronously while inspect data is fresh
-    RaidInspectorData.HarvestInspectData(unit)
-
-    current = current + 1
-    RaidInspector.Fire("SCAN_UPDATED", current - 1, #queue)
-
-    -- Throttle before next inspect
-    local now     = GetTime()
-    local elapsed = now - lastNotify
-    local delay   = math.max(0, THROTTLE_SEC - elapsed)
-
-    CallAfter(delay, I.AdvanceQueue)
+    reading = {
+        unit = unit, guid = guid, name = name, class = class,
+        level = UnitLevel(unit), spec = spec, links = {},
+        started = GetTime(), lastNews = GetTime(),
+    }
+    PollGear(reading)
 end

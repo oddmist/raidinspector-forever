@@ -82,7 +82,9 @@ function D.ParseItemLink(link)
     if not itemId then return nil end
 
     -- GetItemInfo may return nil if item is not yet cached; caller handles retries
-    local name, _, quality, _, _, _, _, _, equipLoc = C_Item.GetItemInfo(link)
+    local name, _, quality = C_Item.GetItemInfo(link)
+    -- The equip location is always known, even before the item is cached
+    local _, _, _, equipLoc = C_Item.GetItemInfoInstant(link)
 
     return {
         itemLink   = link,
@@ -91,7 +93,7 @@ function D.ParseItemLink(link)
         quality    = quality or 1,
         equipLoc   = equipLoc or "",
         enchantId  = tonumber(enchantId) or 0,
-        -- These are filled in by HarvestInspectData after Rules checks:
+        -- These are filled in by FillSlotFlags:
         enchantMissing   = false,
         enchantWrong     = false,
     }
@@ -114,7 +116,7 @@ function D.HarvestSelf()
     for _, slotId in ipairs(D.ALL_SLOTS) do
         local link = GetInventoryItemLink("player", slotId)
         if link then
-            local slotData = D.ParseItemLinkWithRetry(link)
+            local slotData = D.ParseItemLink(link)
             if slotData then
                 D.FillSlotFlags(slotData, slotId, class, record.spec)
                 record.slots[slotId] = slotData
@@ -127,36 +129,48 @@ function D.HarvestSelf()
 end
 
 -- ── Harvest inspected unit ────────────────────────────────────────────────────
--- Called synchronously inside INSPECT_READY. Returns the stored record.
+-- An inspected player's items arrive over several INSPECT_READY events, so
+-- Inspect.lua reads the gear repeatedly and stores it once nothing is missing.
 
-function D.HarvestInspectData(unit)
-    local name = D.FullName(unit)
-    if not name then return nil end
+-- Add the unit's item links to links ([slotId] = link). Returns:
+--   changed  — this read found something new
+--   unread   — a slot holds an item whose link has not arrived
+--   uncached — an item's name and quality have not arrived
+function D.ReadGear(unit, links)
+    local changed, unread, uncached = false, false, false
+    for _, slotId in ipairs(D.ALL_SLOTS) do
+        local link = GetInventoryItemLink(unit, slotId)
+        if link and link ~= links[slotId] then
+            links[slotId] = link
+            changed = true
+        end
+        if links[slotId] then
+            if not C_Item.GetItemInfo(links[slotId]) then uncached = true end
+        elseif GetInventoryItemID(unit, slotId) then
+            unread = true
+        end
+    end
+    return changed, unread, uncached
+end
 
-    local _, class = UnitClass(unit)
-    local level    = UnitLevel(unit)
-    local spec     = RaidInspectorSpec.DetectFromInspect(class)
-
+-- complete = false marks the player as failed, so Rescan Failed retries them
+function D.StoreInspected(name, class, level, spec, links, complete)
     local record = D.BuildRecord(name, class, level)
     record.spec  = spec
 
-    for _, slotId in ipairs(D.ALL_SLOTS) do
-        local link = GetInventoryItemLink(unit, slotId)
-        if link then
-            local slotData = D.ParseItemLinkWithRetry(link)
-            if slotData then
-                D.FillSlotFlags(slotData, slotId, class, spec)
-                record.slots[slotId] = slotData
-            end
+    for slotId, link in pairs(links) do
+        local slotData = D.ParseItemLink(link)
+        if slotData then
+            D.FillSlotFlags(slotData, slotId, class, spec)
+            record.slots[slotId] = slotData
         end
     end
 
     D.ComputeAggregates(record)
+    if not complete then record.status = "timeout" end
 
     RaidInspectorDB.players[name] = record
     RaidInspectorDB.lastScan = time()
-
-    return record
 end
 
 -- ── Internal helpers ──────────────────────────────────────────────────────────
@@ -173,13 +187,6 @@ function D.BuildRecord(name, class, level)
         wrongEnchants   = 0,
         status  = "ok",
     }
-end
-
--- Parse item link once. GetItemInfo is async — if the item isn't cached yet the
--- name will fall back to "Item:NNNNN". The item link itself is always stored and
--- the UI can call GetItemInfo later for display purposes.
-function D.ParseItemLinkWithRetry(link)
-    return D.ParseItemLink(link)
 end
 
 -- Fill enchantMissing and enchantWrong

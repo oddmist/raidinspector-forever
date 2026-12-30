@@ -125,7 +125,7 @@ An enchant is decent when it is one of the best options for the spec or the next
 
 ## How It Works
 
-1. **Scanning**: Uses WoW's `NotifyInspect` API with a 1.2-second throttle between requests to avoid server issues. Each inspection has a 3-second timeout before moving to the next player.
+1. **Scanning**: Uses WoW's `NotifyInspect` API with a 1.2-second throttle between requests to avoid server issues. Each player has 3 seconds to respond. Their items arrive in pieces, so the gear is read until all of it is in, for at most 4 more seconds. Players whose gear stays incomplete are marked as Timeout and can be retried with Rescan Failed.
 
 2. **Enchant detection**: Parses the enchant effect ID from each item's link (`|Hitem:itemID:enchantID:...|h`). These are SpellItemEnchantment IDs, not spell IDs.
 
